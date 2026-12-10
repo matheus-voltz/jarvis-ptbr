@@ -9,7 +9,15 @@ Agenda, lembretes, WhatsApp, música, notas do Obsidian e um segundo cérebro co
 
 **macOS · Português do Brasil · Instala com um comando**
 
+<img src="docs/imagens/orbe.gif" alt="O orbe do Jarvis ouvindo, pensando e respondendo" width="100%">
+
+**[▶ Mexa no orbe no navegador](https://matheus-voltz.github.io/jarvis-ptbr/demo/)** (clique e arraste para girar)
+
 </div>
+
+| Ouvindo | Pensando | Falando |
+| :---: | :---: | :---: |
+| <img src="docs/imagens/orbe-ouvindo.jpg" alt="Orbe ouvindo"> | <img src="docs/imagens/orbe-pensando.jpg" alt="Orbe pensando, em laranja"> | <img src="docs/imagens/orbe-falando.jpg" alt="Orbe falando, com legenda"> |
 
 ---
 

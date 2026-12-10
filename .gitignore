@@ -38,3 +38,6 @@ tools/ocr_text
 tools/wa_chats
 .env
 *.bak-*
+
+# Biblioteca 3D do orbe (precisa ir junto)
+!**/vendor/three/build/
