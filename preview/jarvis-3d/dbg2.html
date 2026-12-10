@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><body style="margin:0;background:#05080d">
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+<script type="module">
+import { JarvisOrb } from './src/orb.js';
+import { STATES } from './src/states.js';
+const g = new URLSearchParams(location.search).get('glow');
+const el = document.createElement('div'); el.style.cssText='width:400px;height:400px'; document.body.appendChild(el);
+const orb = new JarvisOrb(el);
+const look = {...STATES.thinking}; if (g !== null) look.glow = +g;
+orb.setLook(look); orb.snap();
+for (let i=0;i<3;i++) orb.update(1/30, 0);
+</script></body></html>

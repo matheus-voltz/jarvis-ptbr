@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Jarvis Orb - prévia</title>
+<style>
+  body { margin: 0; background: #0a0e16; color: #cfd8ea; font-family: -apple-system, system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+  canvas { display: block; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 16px; max-width: 720px; }
+  button { background: #1a2233; color: #cfd8ea; border: 1px solid #2c3a55; border-radius: 8px;
+           padding: 8px 12px; cursor: pointer; font-size: 13px; }
+  button.on { border-color: #5fa8ff; color: #fff; }
+  #label { font-size: 15px; letter-spacing: .04em; opacity: .85; margin-top: 4px; }
+</style>
+</head>
+<body>
+<canvas id="orb" width="360" height="360"></canvas>
+<div id="label"></div>
+<div class="bar" id="buttons"></div>
+
+<script>
+// Same states, colours and motion as src/desktop_app/particle_orb.py
+// state: [dot rgb, glow rgb, spin speed rad/s, pulse amplitude, jitter]
+const STYLES = {
+  asleep:               [[70,130,255],  [40,90,220],   0.25, 0.00, 0],
+  idle:                 [[70,130,255],  [40,90,220],   0.35, 0.02, 0],
+  silent:               [[90,110,150],  [60,80,120],   0.08, 0.00, 0],
+  listening:            [[90,170,255],  [60,140,255],  0.45, 0.18, 0],
+  thinking:             [[80,170,255],  [60,140,255],  1.10, 0.04, 0],
+  speaking:             [[150,205,255], [255,235,200], 0.60, 0.22, 0],
+  dictating:            [[80,230,150],  [50,200,120],  0.45, 0.15, 0],
+  dictation_processing: [[70,215,205],  [50,190,180],  1.10, 0.05, 0],
+  warning:              [[255,190,90],  [255,150,40],  0.70, 0.05, 0],
+  error:                [[255,80,80],   [235,40,40],   0.40, 0.03, 0.03],
+  executing:            [[170,130,255], [130,90,255],  0.90, 0.04, 0],
+  done:                 [[110,235,210], [60,200,180],  0.30, 0.02, 0],
+};
+const TRAIL_LEN = 14;
+const N = 520;
+
+// Fibonacci sphere
+const SPHERE = [];
+const golden = Math.PI * (3 - Math.sqrt(5));
+for (let i = 0; i < N; i++) {
+  const y = 1 - (i / (N - 1)) * 2;
+  const r = Math.sqrt(Math.max(0, 1 - y * y));
+  const th = golden * i;
+  SPHERE.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+}
+// Fixed random positions for warning sparks and error spikes (seeded, like the Python)
+let seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+const SPARKS = Array.from({length: 18}, () => [rnd() * Math.PI * 2, 1.02 + rnd() * 0.23, rnd()]);
+const SPIKES = Array.from({length: 14}, () => [rnd() * Math.PI * 2, 0.25 + rnd() * 0.30]);
+
+const canvas = document.getElementById('orb');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+let state = 'idle', t = 0, angle = 0, last = performance.now();
+
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
+
+function radial(x, y, r, stops) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  for (const [o, c, a] of stops) g.addColorStop(o, rgba(c, a));
+  return g;
+}
+
+function draw(now) {
+  const dt = (now - last) / 1000; last = now;
+  t += dt;
+  const [dot, glow, speed, pulse, jitter] = STYLES[state];
+  angle += speed * dt;
+  ctx.clearRect(0, 0, W, H);
+
+  const cx = W / 2, cy = H / 2, baseR = Math.min(W, H) * 0.30;
+  const beat = ['listening','speaking','dictating'].includes(state) ? Math.sin(t * 9) * pulse : 0;
+  let radius = baseR * (1 + Math.sin(t * 2) * 0.02 + beat + (state === 'listening' ? 0.08 : 0));
+  if (state === 'silent') radius = baseR * 0.7;
+
+  // Speaking: wave bars on both sides
+  if (state === 'speaking') {
+    for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
+      const x = cx + side * (radius * 1.12 + i * 4.5);
+      const amp = (0.35 + 0.65 * Math.abs(Math.sin(t * 9 + i * 0.9 + (side < 0 ? 0 : 1.7)))) * radius * 0.42;
+      ctx.fillStyle = rgba(glow, (150 - i * 14) / 255);
+      ctx.beginPath(); ctx.roundRect(x - 1.2, cy - amp, 2.4, 2 * amp, 1.2); ctx.fill();
+    }
+  }
+
+  // Speaking: rings radiating from the core
+  if (state === 'speaking') for (let k = 0; k < 3; k++) {
+    const phase = (t * 0.9 + k / 3) % 1;
+    ctx.strokeStyle = rgba(glow, 200 * (1 - phase) / 255);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(cx, cy, baseR * (1.05 + phase), 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Halo
+  ctx.fillStyle = radial(cx, cy, radius * 1.5, [[0, glow, 70/255], [1, glow, 0]]);
+  ctx.beginPath(); ctx.arc(cx, cy, radius * 1.5, 0, Math.PI * 2); ctx.fill();
+
+  // Sphere dots: rotate around Y, tilt around X
+  const ca = Math.cos(angle), sa = Math.sin(angle), tilt = 0.35, ct = Math.cos(tilt), sb = Math.sin(tilt);
+  const band = state === 'listening' || state === 'dictating';
+  for (const [x, y, z] of SPHERE) {
+    const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+    const y2 = y * ct - z1 * sb, z2 = y * sb + z1 * ct;
+    const jx = jitter ? Math.sin(t * 40 + y * 7) * jitter : 0;
+    const px = cx + (x1 + jx) * radius, py = cy + y2 * radius;
+    const depth = (z2 + 1) / 2, rim = Math.pow(1 - Math.abs(z2), 3);
+    let size = 0.7 + 1.4 * depth + 1.3 * rim;
+    let alpha = 50 + 170 * depth + 60 * rim;
+    if (band && Math.abs(y) < 0.18) { size *= 1 + 1.2 * Math.max(0, beat + 0.3); alpha = Math.min(255, alpha + 80); }
+    if (state === 'silent') alpha *= 0.5;
+    ctx.fillStyle = rgba(dot, alpha / 255);
+    ctx.beginPath(); ctx.arc(px, py, size, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Orbits: thinking, dictation processing, executing
+  if (['thinking','dictation_processing','executing'].includes(state)) {
+    const rings = state === 'thinking' ? 3 : 2;
+    for (let ring = 0; ring < rings; ring++) {
+      const tiltR = 0.42 + ring * 0.12, rot = ring * 1.05, sp = 1.2 - ring * 0.35;
+      const pt = (a, tr) => {
+        const ox = Math.cos(a) * radius * 1.38, oy = Math.sin(a) * radius * tr * 1.2;
+        return [cx + ox * Math.cos(rot) - oy * Math.sin(rot), cy + ox * Math.sin(rot) + oy * Math.cos(rot)];
+      };
+      for (let k = 0; k < 48; k++) {                 // faint full path
+        const [x, y] = pt(k / 48 * Math.PI * 2, tiltR);
+        ctx.fillStyle = rgba(glow, 45 / 255); ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let tr = 0; tr < TRAIL_LEN; tr++) {       // bright head with fading tail
+        const [x, y] = pt(angle * sp - tr * 0.09 + ring * 2.1, tiltR);
+        const fade = 1 - tr / TRAIL_LEN, s = 1.2 + 1.4 * fade;
+        ctx.fillStyle = rgba(glow, 230 * fade / 255); ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  // Warning: sparks at the rim
+  if (state === 'warning') for (const [sa0, sr0, sp0] of SPARKS) {
+    const tw = 0.5 + 0.5 * Math.sin(t * 5 + sp0 * 20);
+    const a = sa0 + t * 0.15, sr = radius * sr0;
+    ctx.fillStyle = rgba(glow, (120 + 135 * tw) / 255);
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * sr, cy + Math.sin(a) * sr, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Error: jagged spikes at the rim
+  if (state === 'error') {
+    ctx.strokeStyle = rgba(glow, 200 / 255); ctx.lineWidth = 1.4;
+    for (const [sa0, sl] of SPIKES) {
+      const a = sa0 + Math.sin(t * 8 + sa0) * 0.04;
+      const r0 = radius * 1.02, r1 = radius * (1.02 + sl * (0.6 + 0.4 * Math.sin(t * 10 + sa0 * 3)));
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+  }
+
+  // Core glow, white-hot when speaking
+  ctx.fillStyle = radial(cx, cy, radius * 0.45, [[0, [255,250,240], (state === 'speaking' ? 230 : 120) / 255], [1, glow, 0]]);
+  ctx.beginPath(); ctx.arc(cx, cy, radius * 0.45, 0, Math.PI * 2); ctx.fill();
+
+  // Done: ring and check mark
+  if (state === 'done') {
+    ctx.strokeStyle = rgba(dot, 200 / 255); ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(cx, cy, radius * 1.12, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = rgba(dot, 1); ctx.lineWidth = 3.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - radius * 0.35, cy);
+    ctx.lineTo(cx - radius * 0.08, cy + radius * 0.27);
+    ctx.lineTo(cx + radius * 0.38, cy - radius * 0.22);
+    ctx.stroke();
+  }
+
+  requestAnimationFrame(draw);
+}
+
+// Buttons to switch states
+const LABELS = {
+  asleep: 'Dormindo', idle: '1. Em repouso', listening: '2. Ouvindo você',
+  thinking: '3. Processando', speaking: '4. Falando', dictating: 'Ditando',
+  dictation_processing: 'Transcrevendo', warning: 'Aviso', error: 'Erro',
+  executing: 'Executando tarefa', done: 'Concluído', silent: 'Modo silencioso',
+};
+const bar = document.getElementById('buttons');
+for (const key of Object.keys(LABELS)) {
+  const b = document.createElement('button');
+  b.textContent = LABELS[key];
+  b.dataset.state = key;
+  b.onclick = () => setState(key);
+  bar.appendChild(b);
+}
+function setState(key) {
+  state = key;
+  document.getElementById('label').textContent = LABELS[key];
+  for (const b of bar.children) b.classList.toggle('on', b.dataset.state === key);
+}
+setState('idle');
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

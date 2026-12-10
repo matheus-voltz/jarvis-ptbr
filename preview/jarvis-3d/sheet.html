@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#05080d;display:grid;grid-template-columns:repeat(4,400px);}
+.c{position:relative;width:400px;height:400px;overflow:hidden}
+iframe{border:0;width:460px;height:460px;margin:-30px 0 0 -30px;background:transparent;pointer-events:none}
+span{position:absolute;left:10px;bottom:8px;color:#9fb3d1;font:14px sans-serif}
+.panel{display:none!important}
+</style></head><body>
+<div class="c"><iframe src="index.html?state=idle"></iframe><span>idle</span></div>
+<div class="c"><iframe src="index.html?state=listening"></iframe><span>listening</span></div>
+<div class="c"><iframe src="index.html?state=thinking"></iframe><span>thinking</span></div>
+<div class="c"><iframe src="index.html?state=speaking"></iframe><span>speaking</span></div>
+<div class="c"><iframe src="index.html?state=executing"></iframe><span>executing</span></div>
+<div class="c"><iframe src="index.html?state=warning"></iframe><span>warning</span></div>
+<div class="c"><iframe src="index.html?state=error"></iframe><span>error</span></div>
+<div class="c"><iframe src="index.html?state=success"></iframe><span>success</span></div>
+</body></html>

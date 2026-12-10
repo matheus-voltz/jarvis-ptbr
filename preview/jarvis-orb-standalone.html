@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis - orbe holográfico 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { background: #05080d; } /* dark page only for this demo; the orb itself is transparent */
+  #orb { width: 300px; height: 300px; }
+  .panel { position: fixed; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 360px;
+           font: 12px -apple-system, system-ui, sans-serif; color: #cfd8ea; }
+  .panel button { background: #142033; color: #cfd8ea; border: 1px solid #2c3a55; border-radius: 6px;
+                  padding: 6px 9px; cursor: pointer; }
+  .panel button.on { border-color: #5fa8ff; color: #fff; }
+  .panel label { display: flex; align-items: center; gap: 6px; width: 100%; }
+</style>
+</head>
+<body>
+<div id="orb"></div>
+
+<div class="panel" id="panel">
+  <button data-state="idle">Em repouso</button>
+  <button data-state="listening">Ouvindo</button>
+  <button data-state="thinking">Pensando</button>
+  <button data-state="speaking">Falando</button>
+  <button data-state="executing">Executando</button>
+  <button data-state="warning">Aviso</button>
+  <button data-state="error">Erro</button>
+  <button data-state="success">Concluído</button>
+  <button id="mic">Ligar microfone</button>
+  <button id="mini">Minimizar</button>
+  <label>Tamanho <input id="size" type="range" min="80" max="520" value="300"></label>
+  <label>Volume simulado <input id="sim" type="range" min="0" max="100" value="0"></label>
+</div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+// ---- src/states.js ----
+// Assistant states -> visual looks. Each look is a target the renderer lerps to.
+// Colours are linear RGB (0..1). Adding a state means adding one entry here.
+
+const STATES = {
+  idle: {
+    color: [0.25, 0.85, 1.0], accent: [0.85, 1.0, 1.0],
+    spin: 0.15, breath: 0.02, orbit: 0.2, glow: 0.0, orbitVisible: 0.35,
+  },
+  listening: {
+    // particles react to the microphone level (audio drives the look)
+    color: [0.3, 0.9, 1.0], accent: [0.9, 1.0, 1.0],
+    spin: 0.25, breath: 0.03, orbit: 0.3, glow: 0.2, orbitVisible: 0.5,
+  },
+  thinking: {
+    // fast orbits and more complex motion
+    color: [0.35, 0.8, 1.0], accent: [0.8, 0.95, 1.0],
+    spin: 0.7, breath: 0.035, orbit: 2.4, glow: 0.25, orbitVisible: 1.0,
+  },
+  speaking: {
+    // pulses in sync with the TTS audio level
+    color: [0.4, 0.9, 1.0], accent: [1.0, 1.0, 1.0],
+    spin: 0.3, breath: 0.03, orbit: 0.6, glow: 0.4, orbitVisible: 0.6,
+  },
+  executing: {
+    color: [0.62, 0.36, 1.0], accent: [0.9, 0.8, 1.0],
+    spin: 0.5, breath: 0.03, orbit: 1.2, glow: 0.3, orbitVisible: 1.0,
+  },
+  warning: {
+    color: [1.0, 0.55, 0.15], accent: [1.0, 0.85, 0.5],
+    spin: 0.35, breath: 0.05, orbit: 0.5, glow: 0.6, orbitVisible: 0.5,
+  },
+  error: {
+    color: [1.0, 0.2, 0.2], accent: [1.0, 0.6, 0.5],
+    spin: 0.4, breath: 0.02, orbit: 0.8, glow: 0.5, instab: 1.0, orbitVisible: 0.4,
+  },
+  success: {
+    color: [0.3, 1.0, 0.8], accent: [0.8, 1.0, 0.95],
+    spin: 0.3, breath: 0.03, orbit: 0.4, glow: 0.7, success: 1.0, orbitVisible: 0.5,
+  },
+};
+
+// ---- src/audio.js ----
+// Audio capture and level analysis (Web Audio API). Knows nothing about the orb.
+// Two sources feed one level: the microphone (listening) and the TTS playback (speaking).
+
+class JarvisAudio {
+  constructor() {
+    this.ctx = null;
+    this.micAnalyser = null;
+    this.ttsAnalyser = null;
+    this.micStream = null;
+    this._micBuf = null;
+    this._ttsBuf = null;
+  }
+
+  _ensureContext() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  }
+
+  /** Ask for the microphone. Must follow a user gesture in most browsers. */
+  async startMic() {
+    const ctx = this._ensureContext();
+    this.micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+    });
+    const src = ctx.createMediaStreamSource(this.micStream);
+    this.micAnalyser = ctx.createAnalyser();
+    this.micAnalyser.fftSize = 512;
+    src.connect(this.micAnalyser); // analyser only, never routed to speakers
+    this._micBuf = new Float32Array(this.micAnalyser.fftSize);
+  }
+
+  stopMic() {
+    if (this.micStream) this.micStream.getTracks().forEach((t) => t.stop());
+    this.micStream = null;
+    this.micAnalyser = null;
+  }
+
+  /** Analyse a TTS <audio> element so the orb pulses with the spoken voice. */
+  attachTtsElement(el) {
+    const ctx = this._ensureContext();
+    const src = ctx.createMediaElementSource(el); // element can only be wrapped once
+    this.ttsAnalyser = ctx.createAnalyser();
+    this.ttsAnalyser.fftSize = 512;
+    src.connect(this.ttsAnalyser);
+    this.ttsAnalyser.connect(ctx.destination); // keep the sound audible
+    this._ttsBuf = new Float32Array(this.ttsAnalyser.fftSize);
+  }
+
+  /** RMS of an analyser, mapped to 0..1 with a gentle curve. */
+  _rms(analyser, buf) {
+    if (!analyser) return 0;
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    const rms = Math.sqrt(sum / buf.length);
+    return Math.min(1, Math.pow(rms * 4.0, 0.7));
+  }
+
+  /** Current level 0..1 from whichever source is active (max of mic and TTS). */
+  level() {
+    return Math.max(this._rms(this.micAnalyser, this._micBuf), this._rms(this.ttsAnalyser, this._ttsBuf));
+  }
+}
+
+// ---- src/orb.js ----
+// 3D holographic orb: particle shell + orbital particles + fresnel rim.
+// Rendering only. Knows nothing about states or audio sources; it receives
+// a target "look" and an audio level every frame.
+
+
+const VERT = /* glsl */`
+  uniform float uTime;
+  uniform float uAudio;     // 0..1 smoothed audio level
+  uniform float uSpin;      // rotation speed
+  uniform float uBreath;    // breathing amplitude
+  uniform float uOrbit;     // orbital particle speed
+  uniform float uInstab;    // error instability
+  uniform float uSuccess;   // success flash
+  uniform float uSize;      // point size in px
+  uniform float uPixel;     // device pixel ratio
+  uniform float uRadius;    // sphere radius
+
+  attribute vec4 aRand;     // x: shell depth, y: phase, z: tilt, w: size/brightness
+  attribute float aLayer;   // 0 = shell, 1 = orbital ring
+
+  varying float vAlpha;
+  varying float vDepth;
+
+  // cheap smooth noise from sines, good enough for organic drift
+  float wob(vec3 p, float t) {
+    return sin(p.x * 3.1 + t) * 0.5 + sin(p.y * 2.7 - t * 1.3) * 0.3 + sin(p.z * 3.7 + t * 0.7) * 0.2;
+  }
+
+  void main() {
+    vec3 p;
+    if (aLayer < 0.5) {
+      // Shell: point on the sphere, thickness from aRand.x
+      p = normalize(position) * uRadius * (0.92 + aRand.x * 0.16);
+      // organic breathing + noise drift
+      float n = wob(p, uTime * 0.8);
+      p *= 1.0 + uBreath * sin(uTime * 1.6 + aRand.y * 6.2831) + 0.02 * n;
+      // audio push: particles bulge out, more on the front-facing band
+      float band = 0.5 + 0.5 * sin(p.y * 4.0 + uTime * 2.0);
+      p *= 1.0 + uAudio * (0.12 + 0.18 * band) * (0.6 + aRand.w * 0.8);
+      // error: unstable jitter
+      p += uInstab * 0.05 * vec3(
+        sin(uTime * 37.0 + aRand.x * 90.0),
+        cos(uTime * 29.0 + aRand.y * 90.0),
+        sin(uTime * 41.0 + aRand.z * 90.0));
+    } else {
+      // Orbital ring: particle on a tilted ellipse around the sphere
+      float a = aRand.y * 6.2831 + uTime * uOrbit * (0.6 + aRand.x);
+      float tilt = aRand.z * 3.1416;
+      vec3 ring = vec3(cos(a), 0.0, sin(a)) * uRadius * (1.25 + 0.2 * aRand.w);
+      float c = cos(tilt), s = sin(tilt);
+      ring = vec3(ring.x, ring.y * c - ring.z * s, ring.y * s + ring.z * c);
+      p = ring;
+    }
+
+    // Spin around Y
+    float ca = cos(uTime * uSpin), sa = sin(uTime * uSpin);
+    p = vec3(p.x * ca + p.z * sa, p.y, -p.x * sa + p.z * ca);
+
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    vDepth = clamp((-mv.z - uRadius * 0.6) / (uRadius * 1.6), 0.0, 1.0);
+    vAlpha = (0.35 + 0.65 * (1.0 - vDepth)) * (0.55 + 0.45 * aRand.w) * (1.0 + uSuccess * 0.6);
+    gl_PointSize = uSize * uPixel * (0.6 + aRand.w * 0.8) * (1.0 + uAudio * 0.4) / max(0.1, -mv.z * 0.1);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const FRAG = /* glsl */`
+  uniform vec3 uColor;
+  uniform vec3 uAccent;
+  uniform float uGlow;
+  varying float vAlpha;
+  varying float vDepth;
+
+  void main() {
+    vec2 uv = gl_PointCoord - 0.5;
+    float d = length(uv);
+    if (d > 0.5) discard;
+    // soft glowing core with a hot centre
+    float core = smoothstep(0.5, 0.0, d);
+    float hot = smoothstep(0.18, 0.0, d);
+    vec3 col = mix(uColor, uAccent, hot * 0.6) * (1.0 + uGlow * 0.8);
+    gl_FragColor = vec4(col * core * 1.5, clamp(core * vAlpha * 0.7, 0.0, 1.0));
+  }
+`;
+
+const RIM_VERT = /* glsl */`
+  varying vec3 vN;
+  varying vec3 vV;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vN = normalize(normalMatrix * normal);
+    vV = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const RIM_FRAG = /* glsl */`
+  uniform vec3 uColor;
+  uniform float uGlow;
+  uniform float uAudio;
+  varying vec3 vN;
+  varying vec3 vV;
+  void main() {
+    // fresnel: bright edge, transparent centre = volumetric look
+    float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
+    float a = f * (0.5 + 0.5 * uGlow + 0.4 * uAudio);
+    gl_FragColor = vec4(uColor * (1.0 + uGlow), a);
+  }
+`;
+
+class JarvisOrb {
+  constructor(container, opts = {}) {
+    this.container = container;
+    this.count = opts.count ?? 9000;
+    this.radius = 1.0;
+
+    this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, premultipliedAlpha: false });
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+    this.camera.position.set(0, 0, 4.2);
+
+    this._buildParticles();
+    this._buildRim();
+
+    // Target look, lerped each frame so state changes are smooth
+    this.look = {
+      color: new THREE.Color(0.25, 0.85, 1.0),
+      accent: new THREE.Color(0.85, 1.0, 1.0),
+      spin: 0.15, breath: 0.02, orbit: 0.2, instab: 0, success: 0, glow: 0,
+      orbitVisible: 0.35,
+    };
+    this.current = {
+      color: this.look.color.clone(), accent: this.look.accent.clone(),
+      spin: 0.15, breath: 0.02, orbit: 0.2, instab: 0, success: 0, glow: 0,
+      orbitVisible: 0.35,
+    };
+    this.audio = 0;
+    this.time = 0;
+    this._resize();
+    this._onResize = () => this._resize();
+    window.addEventListener('resize', this._onResize);
+  }
+
+  _buildParticles() {
+    const n = this.count;
+    const pos = new Float32Array(n * 3);
+    const rand = new Float32Array(n * 4);
+    const layer = new Float32Array(n);
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const isOrbit = i >= Math.floor(n * 0.82);
+      // even distribution on the sphere
+      const y = 1 - (i / (n - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = golden * i;
+      pos[i * 3] = Math.cos(th) * r;
+      pos[i * 3 + 1] = y;
+      pos[i * 3 + 2] = Math.sin(th) * r;
+      rand[i * 4] = Math.random();
+      rand[i * 4 + 1] = Math.random();
+      rand[i * 4 + 2] = Math.random();
+      rand[i * 4 + 3] = Math.random();
+      layer[i] = isOrbit ? 1 : 0;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 4));
+    geo.setAttribute('aLayer', new THREE.BufferAttribute(layer, 1));
+    this.uniforms = {
+      uTime: { value: 0 }, uAudio: { value: 0 }, uSpin: { value: 0.15 }, uBreath: { value: 0.02 },
+      uOrbit: { value: 0.2 }, uInstab: { value: 0 }, uSuccess: { value: 0 },
+      uSize: { value: 2.2 }, uPixel: { value: this.renderer.getPixelRatio() }, uRadius: { value: this.radius },
+      uColor: { value: new THREE.Color(0.25, 0.85, 1.0) }, uAccent: { value: new THREE.Color(0.85, 1, 1) },
+      uGlow: { value: 0 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.points = new THREE.Points(geo, mat);
+    this.scene.add(this.points);
+  }
+
+  _buildRim() {
+    const geo = new THREE.SphereGeometry(this.radius * 1.02, 48, 32);
+    this.rimUniforms = {
+      uColor: { value: new THREE.Color(0.25, 0.85, 1.0) }, uGlow: { value: 0 }, uAudio: { value: 0 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: RIM_VERT, fragmentShader: RIM_FRAG, uniforms: this.rimUniforms,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
+    });
+    this.rim = new THREE.Mesh(geo, mat);
+    this.scene.add(this.rim);
+  }
+
+  _resize() {
+    const w = this.container.clientWidth || 300, h = this.container.clientHeight || 300;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.uniforms.uSize.value = Math.max(2.2, Math.min(w, h) / 75);
+  }
+
+  setSize(px) {
+    this.container.style.width = px + 'px';
+    this.container.style.height = px + 'px';
+    this._resize();
+  }
+
+  /** Called each frame: lerps the look toward the target, then draws. */
+  update(dt, audioLevel) {
+    this.time += dt;
+    // audio: fast attack, slow release, so pulses look organic
+    const target = Math.max(0, Math.min(1, audioLevel));
+    this.audio += (target - this.audio) * (target > this.audio ? 0.5 : 0.12);
+
+    const k = 1 - Math.exp(-dt * 4); // ~0.25s transitions
+    const c = this.current, l = this.look;
+    c.color.lerp(l.color, k); c.accent.lerp(l.accent, k);
+    for (const key of ['spin', 'breath', 'orbit', 'instab', 'success', 'glow', 'orbitVisible']) {
+      c[key] += (l[key] - c[key]) * k;
+    }
+    const u = this.uniforms;
+    u.uTime.value = this.time;
+    u.uAudio.value = this.audio;
+    u.uSpin.value = c.spin;
+    u.uBreath.value = c.breath;
+    u.uOrbit.value = c.orbit;
+    u.uInstab.value = c.instab;
+    u.uSuccess.value = c.success;
+    u.uColor.value.copy(c.color);
+    u.uAccent.value.copy(c.accent);
+    u.uGlow.value = c.glow;
+    this.rimUniforms.uColor.value.copy(c.color);
+    this.rimUniforms.uGlow.value = c.glow;
+    this.rimUniforms.uAudio.value = this.audio;
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Jump straight to the current target look (no transition). Used for tests and first frame. */
+  snap() {
+    const c = this.current, l = this.look;
+    c.color.copy(l.color); c.accent.copy(l.accent);
+    for (const key of ['spin', 'breath', 'orbit', 'instab', 'success', 'glow', 'orbitVisible']) c[key] = l[key];
+  }
+
+  /** Target look for a named visual look (see states.js). */
+  setLook(look) {
+    const l = this.look;
+    l.color.setRGB(...look.color);
+    l.accent.setRGB(...look.accent);
+    l.spin = look.spin; l.breath = look.breath; l.orbit = look.orbit;
+    l.instab = look.instab ?? 0; l.success = look.success ?? 0; l.glow = look.glow ?? 0;
+    l.orbitVisible = look.orbitVisible ?? 0.35;
+  }
+
+  dispose() {
+    window.removeEventListener('resize', this._onResize);
+    this.points.geometry.dispose(); this.points.material.dispose();
+    this.rim.geometry.dispose(); this.rim.material.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+}
+
+// ---- src/jarvis.js ----
+// Public API and window behaviour. This is the only module the app needs to import.
+//
+//   import { createJarvis } from './src/jarvis.js';
+//   const jarvis = createJarvis(document.getElementById('orb'));
+//   jarvis.setState('listening');
+//   jarvis.setState('thinking');
+//   jarvis.setState('speaking');   // pass the TTS <audio> element once: jarvis.attachTts(el)
+//   jarvis.setState('idle');
+//
+// Other calls: setAudioLevel(v), startMicrophone(), attachTts(el), setSize(px),
+// minimize(), expand(), toggleMinimized(), resetPosition().
+
+
+
+
+
+const SIZE_FULL = 300;
+const SIZE_MINI = 96;
+const POS_KEY = 'jarvis-orb-position';
+
+function createJarvis(mountEl, options = {}) {
+  // Outer wrapper: fixed, borderless, transparent; this is what you drag.
+  const wrap = document.createElement('div');
+  wrap.className = 'jarvis-wrap';
+  wrap.style.cssText = 'position:fixed;left:0;top:0;background:transparent;border:0;touch-action:none;cursor:grab;user-select:none;';
+  mountEl.replaceWith(wrap);
+  const stage = document.createElement('div');
+  stage.style.cssText = `width:${SIZE_FULL}px;height:${SIZE_FULL}px;`;
+  wrap.appendChild(stage);
+
+  const orb = new JarvisOrb(stage, options);
+  const audio = new JarvisAudio();
+  let state = 'idle';
+  let externalLevel = 0;
+  let mini = false;
+  let size = SIZE_FULL;
+
+  // ---- drag anywhere on the orb; position is remembered ----
+  restorePosition();
+  let drag = null;
+  wrap.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { dx: e.clientX - wrap.offsetLeft, dy: e.clientY - wrap.offsetTop };
+    wrap.setPointerCapture(e.pointerId);
+    wrap.style.cursor = 'grabbing';
+  });
+  wrap.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    wrap.style.left = (e.clientX - drag.dx) + 'px';
+    wrap.style.top = (e.clientY - drag.dy) + 'px';
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    drag = null;
+    wrap.style.cursor = 'grab';
+    savePosition();
+  };
+  wrap.addEventListener('pointerup', endDrag);
+  wrap.addEventListener('pointercancel', endDrag);
+  // double-click toggles mini / full size
+  wrap.addEventListener('dblclick', () => toggleMinimized());
+
+  // ---- animation loop ----
+  let prev = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - prev) / 1000);
+    prev = now;
+    const level = Math.max(externalLevel, audio.level());
+    orb.update(dt, level);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- public API ----
+  function applyLook(name) {
+    const look = STATES[name];
+    if (look) orb.setLook(look);
+  }
+  applyLook('idle');
+
+  function setState(name, { instant = false } = {}) {
+    if (!STATES[name]) throw new Error(`Unknown state: ${name}`);
+    state = name;
+    applyLook(name);
+    if (instant) orb.snap();
+    wrap.dataset.state = name;
+  }
+
+  function setAudioLevel(v) {
+    externalLevel = Math.max(0, Math.min(1, Number(v) || 0));
+  }
+
+  async function startMicrophone() {
+    await audio.startMic();
+  }
+
+  function attachTts(el) {
+    audio.attachTtsElement(el);
+  }
+
+  function setSize(px) {
+    size = Math.max(48, Math.min(800, Math.round(px)));
+    stage.style.width = size + 'px';
+    stage.style.height = size + 'px';
+    orb.setSize(size);
+  }
+
+  function minimize() {
+    if (mini) return;
+    mini = true;
+    setSize(SIZE_MINI);
+  }
+
+  function expand() {
+    if (!mini) return;
+    mini = false;
+    setSize(SIZE_FULL);
+  }
+
+  function toggleMinimized() {
+    mini ? expand() : minimize();
+  }
+
+  function resetPosition() {
+    wrap.style.left = '24px';
+    wrap.style.top = '24px';
+    savePosition();
+  }
+
+  function savePosition() {
+    try {
+      localStorage.setItem(POS_KEY, JSON.stringify({ x: wrap.offsetLeft, y: wrap.offsetTop }));
+    } catch (_) { /* storage disabled */ }
+  }
+
+  function restorePosition() {
+    try {
+      const pos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+      if (pos) { wrap.style.left = pos.x + 'px'; wrap.style.top = pos.y + 'px'; return; }
+    } catch (_) { /* ignore */ }
+    // default: centred on screen
+    wrap.style.left = Math.max(0, (window.innerWidth - SIZE_FULL) / 2) + 'px';
+    wrap.style.top = Math.max(0, (window.innerHeight - SIZE_FULL) / 2) + 'px';
+  }
+
+  return {
+    setState, setAudioLevel, startMicrophone, attachTts,
+    setSize, minimize, expand, toggleMinimized, resetPosition,
+    get state() { return state; },
+    get minimized() { return mini; },
+    destroy() { orb.dispose(); wrap.remove(); },
+  };
+}
+
+  
+
+  const jarvis = createJarvis(document.getElementById('orb'));
+  const panel = document.getElementById('panel');
+
+  // state buttons
+  panel.querySelectorAll('button[data-state]').forEach((b) => {
+    b.onclick = () => {
+      jarvis.setState(b.dataset.state);
+      panel.querySelectorAll('button[data-state]').forEach((x) => x.classList.toggle('on', x === b));
+    };
+  });
+  jarvis.setState('idle');
+
+  // microphone (needs a click, browsers require it)
+  document.getElementById('mic').onclick = async (e) => {
+    try {
+      await jarvis.startMicrophone();
+      e.target.textContent = 'Microfone ligado';
+      e.target.disabled = true;
+    } catch (err) {
+      e.target.textContent = 'Sem permissão: ' + err.name;
+    }
+  };
+
+  document.getElementById('mini').onclick = (e) => {
+    jarvis.toggleMinimized();
+    e.target.textContent = jarvis.minimized ? 'Expandir' : 'Minimizar';
+  };
+  document.getElementById('size').oninput = (e) => jarvis.setSize(+e.target.value);
+
+  // simulated audio level, so the reactions can be seen without a microphone
+  const sim = document.getElementById('sim');
+  let simLevel = 0;
+  const tick = () => {
+    jarvis.setAudioLevel(sim.value / 100 * (0.6 + 0.4 * Math.sin(performance.now() / 180)));
+    requestAnimationFrame(tick);
+  };
+  tick();
+
+  // keyboard: H hides the panel for a clean view
+  window.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'h') panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+  });
+
+  // ?state=thinking opens directly in that state (handy for screenshots)
+  const q = new URLSearchParams(location.search).get('state');
+  const instant = new URLSearchParams(location.search).has('instant');
+  if (q) { jarvis.setState(q, { instant }); panel.querySelectorAll('button[data-state]').forEach((x) => x.classList.toggle('on', x.dataset.state === q)); }
+
+  window.jarvis = jarvis; // for quick testing in the console
+</script>
+</body>
+</html>

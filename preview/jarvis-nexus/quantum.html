@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JARVIS // NÚCLEO COGNITIVO QUÂNTICO v4.0</title>
+  <script src="vendor/tailwind.js"></script>
+      <link href="vendor/fonts/fonts.css" rel="stylesheet">
+
+  <!-- Three.js ESM Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-deep: #03070e;
+      --cyan: #00d4ff;
+      --gold: #ffb84d;
+      --emerald: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .font-hud {
+      font-family: 'Rajdhani', sans-serif;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Fundo sci-fi escuro com grade sutil e vinheta radial */
+    #bg-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(0, 120, 200, 0.04) 0%, rgba(3, 7, 14, 0.65) 65%, rgba(1, 3, 8, 0.96) 100%),
+        linear-gradient(rgba(0, 212, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 255, 0.024) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+    }
+
+    /* Camada HUD (não bloqueia o OrbitControls) */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #hud-layer.hud-hidden {
+      opacity: 0;
+      transform: scale(1.015);
+    }
+
+    .hud-panel {
+      background: linear-gradient(135deg, rgba(5, 13, 25, 0.72) 0%, rgba(3, 7, 14, 0.56) 100%);
+      border: 1px solid rgba(0, 212, 255, 0.16);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(0, 212, 255, 0.1);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    #hud-layer.hud-alert .hud-panel {
+      background: linear-gradient(135deg, rgba(34, 6, 12, 0.78) 0%, rgba(16, 4, 8, 0.64) 100%);
+      border-color: rgba(255, 30, 56, 0.55);
+      box-shadow: 0 4px 24px rgba(255, 30, 56, 0.18), inset 0 1px 0 rgba(255, 85, 0, 0.2);
+    }
+
+    #hud-layer.hud-alert .hud-corner::before,
+    #hud-layer.hud-alert .hud-corner::after {
+      border-color: rgba(255, 30, 56, 0.85);
+    }
+
+    #hud-layer.hud-exec .hud-panel {
+      border-color: rgba(0, 255, 170, 0.35);
+      box-shadow: 0 4px 20px rgba(0, 255, 170, 0.1), inset 0 1px 0 rgba(0, 255, 170, 0.16);
+    }
+
+    #hud-layer.hud-exec .hud-corner::before,
+    #hud-layer.hud-exec .hud-corner::after {
+      border-color: rgba(0, 255, 170, 0.75);
+    }
+
+    .hud-corner {
+      position: relative;
+    }
+
+    .hud-corner::before,
+    .hud-corner::after {
+      content: '';
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-color: rgba(0, 212, 255, 0.55);
+      pointer-events: none;
+    }
+
+    .hud-corner::before {
+      top: -1px;
+      left: -1px;
+      border-top: 1.5px solid;
+      border-left: 1.5px solid;
+    }
+
+    .hud-corner::after {
+      bottom: -1px;
+      right: -1px;
+      border-bottom: 1.5px solid;
+      border-right: 1.5px solid;
+    }
+
+    /* Dock de controles inferior */
+    #control-dock {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: auto;
+      background: rgba(4, 10, 20, 0.86);
+      border: 1px solid rgba(0, 212, 255, 0.2);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+    }
+
+    .dock-btn {
+      transition: all 0.18s ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(0, 212, 255, 0.12);
+      color: #e0f7ff;
+    }
+
+    .dock-btn.active {
+      background: rgba(0, 212, 255, 0.2);
+      border-color: rgba(0, 212, 255, 0.7);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(0, 212, 255, 0.22);
+    }
+
+    .dock-btn[data-state="executing"].active {
+      background: rgba(0, 255, 170, 0.2);
+      border-color: rgba(0, 255, 170, 0.75);
+      box-shadow: 0 0 10px rgba(0, 255, 170, 0.28);
+    }
+
+    .dock-btn[data-state="error"].active {
+      background: rgba(255, 30, 56, 0.25);
+      border-color: rgba(255, 30, 56, 0.85);
+      color: #ffd6dc;
+      box-shadow: 0 0 12px rgba(255, 30, 56, 0.38);
+    }
+
+    /* Slider de brilho customizado */
+    input[type="range"].bloom-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: rgba(0, 212, 255, 0.2);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"].bloom-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #00d4ff;
+      cursor: pointer;
+      box-shadow: 0 0 6px rgba(0, 212, 255, 0.8);
+    }
+
+    input[type="range"].bloom-slider::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: #00d4ff;
+      cursor: pointer;
+    }
+
+    /* ===== Jarvis desktop window (frameless, transparent) ===== */
+    html { background: transparent !important; }
+    body { background-color: var(--bg-deep); border-radius: 26px; border: 1px solid rgba(0, 240, 255, .22);
+           transform: translateZ(0); /* contains the fixed layers so the rounded corners clip them */ }
+    #control-dock, #toast-banner { display: none !important; }
+    /* All four panels visible in the medium window, scaled down */
+    #hud-layer { zoom: var(--hud-zoom, .74); padding: 18px !important; }
+    .subs { zoom: var(--subs-zoom, 1); }
+    #hud-layer .sm\:block, #hud-layer .md\:block { display: block !important; }
+    #hud-layer > div:last-child { padding-bottom: 0 !important; }
+    #hud-layer > div:last-child > div { width: 250px !important; } /* room for the subtitles between them */
+    /* Subtitles: bottom centre, between the lower panels */
+    .subs { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; width: 318px; max-height: 120px; z-index: 15;
+            padding: 8px 12px; border-radius: 14px; background: rgba(2, 8, 18, .62); border: 1px solid rgba(0, 240, 255, .14);
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-sizing: border-box; transition: opacity .3s;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px;
+            text-align: center; pointer-events: none; font-family: 'Inter', system-ui, sans-serif; }
+    .subs:not(.active) { opacity: 0; }
+    .chip { font: 500 10.5px 'JetBrains Mono', monospace; letter-spacing: .04em; color: #bfefff; padding: 2px 9px; border-radius: 999px;
+            background: rgba(4, 14, 28, .75); border: 1px solid rgba(0, 240, 255, .35); opacity: 0; transition: opacity .3s; }
+    .chip.on { opacity: 1; }
+    .chip.error { color: #ffd2c4; border-color: rgba(255, 110, 80, .5); }
+    .chip.done { color: #c8fff2; border-color: rgba(16, 185, 129, .6); }
+    .user { font-size: 12px; line-height: 1.3; color: #a9c8e4; opacity: 0; transition: opacity .4s; text-shadow: 0 1px 3px #000; }
+    .user.on { opacity: 1; }
+    .user.hint { color: #7fd8ff; font-style: italic; letter-spacing: .02em; }
+    .user .dots i { font-style: normal; animation: blink 1.2s infinite; opacity: .2; }
+    .user .dots i:nth-child(2) { animation-delay: .2s; }
+    .user .dots i:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+    .reply { width: 100%; max-height: 76px; flex: 0 1 auto; overflow-y: auto; scrollbar-width: none; scroll-behavior: smooth;
+             overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; color: #8fb0cc; text-shadow: 0 1px 4px #000;
+             opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
+    .reply::-webkit-scrollbar { display: none; }
+    .reply.on { opacity: 1; transform: none; }
+    .reply.long { font-size: 12.5px; line-height: 1.35; }
+    .reply.scrolled { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px); }
+    .reply.more { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 16px); }
+    .reply.scrolled.more { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 16px), transparent 100%); }
+    .reply .w { transition: color .12s, text-shadow .12s; }
+    #hud-diag-log > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mic-btn { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: auto; cursor: pointer;
+               display: flex; align-items: center; gap: 7px; padding: 6px 13px 6px 10px; border-radius: 999px;
+               font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .03em; color: #bfefff;
+               background: rgba(4, 14, 28, .78); border: 1px solid rgba(0, 212, 255, .4);
+               box-shadow: 0 0 14px rgba(0, 212, 255, .15); transition: all .2s; -webkit-backdrop-filter: blur(8px); }
+    .mic-btn:hover { border-color: rgba(0, 212, 255, .8); color: #fff; }
+    .mic-btn svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+    .mic-btn .slash { opacity: 0; transition: opacity .2s; }
+    .mic-btn .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 6px #34d399; }
+    .mic-btn.muted { color: #ffc2c8; border-color: rgba(255, 30, 56, .7); background: rgba(40, 6, 12, .82); box-shadow: 0 0 14px rgba(255, 30, 56, .25); }
+    .mic-btn.muted .slash { opacity: 1; }
+    .mic-btn.muted .dot { background: #ff1e38; box-shadow: 0 0 6px #ff1e38; }
+    .mic-btn.pending { opacity: .75; }
+    .mic-btn.pending .dot { animation: blink 1s infinite; }
+    #hud-log { height: 168px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+    #hud-log > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 0; }
+    #hud-log .tg { display: inline-block; min-width: 40px; margin-right: 4px; color: #22d3ee; opacity: .85; }
+    #hud-log .warn { color: #fcd34d; }
+    #hud-log .err { color: #fda4af; }
+    #hud-log .heard { color: #e0f7ff; }
+    #hud-log > div.fresh { animation: logIn .6s ease-out; }
+    #hud-mem-feed > div.fresh { animation: logIn .6s ease-out; }
+    @keyframes logIn { from { background: rgba(0, 212, 255, .18); } to { background: transparent; } }
+    .reply .w.on { color: #ffffff; text-shadow: 0 0 8px rgba(0, 240, 255, .8); }
+  </style>
+</head>
+<body>
+
+  <!-- Fundo escuro com grade -->
+  <div id="bg-vignette"></div>
+
+  <!-- Cena WebGL Three.js -->
+  <div id="canvas-container"></div>
+
+  <!-- Toast discreto (sem alert) -->
+  <div id="toast-banner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-lg border border-amber-400/40 bg-amber-950/85 backdrop-blur-md text-xs font-mono-tech text-amber-200 flex items-center gap-3 shadow-lg">
+    <span id="toast-text"></span>
+    <button id="toast-close" class="text-amber-300 hover:text-white">✕</button>
+  </div>
+
+  <!-- HUD Sci-Fi nos 4 Cantos -->
+  <div id="hud-layer" class="p-3 sm:p-5 flex flex-col justify-between">
+    
+    <!-- Linha Superior -->
+    <div class="flex items-start justify-between gap-4">
+      
+      <!-- TOP-LEFT: Core Header + Mini Rede Neural + TFLOP/S -->
+      <div class="flex flex-col gap-2.5 w-full max-w-[295px] sm:max-w-[330px]">
+        <div class="hud-panel hud-corner rounded-lg px-3.5 py-2.5">
+          <div class="font-hud font-bold tracking-widest text-sm sm:text-base text-cyan-300">
+            JARVIS // NÚCLEO COGNITIVO QUÂNTICO v4.0
+          </div>
+          <div class="mt-1 flex items-center gap-2 text-[11px] font-mono-tech text-slate-300">
+            <span id="hud-status-dot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            <span id="hud-status-text" class="truncate">STATUS: EM ESPERA // NÚCLEO NORMAL</span>
+          </div>
+        </div>
+
+        <div class="hud-panel rounded-lg px-3.5 py-2.5 hidden sm:block">
+          <div class="flex items-center justify-between border-b border-cyan-500/15 pb-1 mb-2">
+            <span class="font-hud font-semibold tracking-wider text-xs text-cyan-200">
+              MAC // CPU E MEMÓRIA
+            </span>
+            <span id="hud-synapse-count" class="text-[10px] font-mono-tech text-slate-400">70 NÓS</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <canvas id="hud-neural-canvas" class="w-28 h-14 shrink-0"></canvas>
+            <div class="flex-1 text-[11px] font-mono-tech space-y-1">
+              <div class="text-slate-400 text-[10px] flex justify-between"><span>CPU</span><span class="text-amber-300 font-semibold text-xs"><span id="hud-tflops">0</span>%</span></div>
+              <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
+                <div id="hud-tflops-bar" class="h-full bg-gradient-to-r from-cyan-400 to-amber-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div class="text-slate-400 text-[10px] flex justify-between pt-0.5"><span>MEMÓRIA</span><span class="text-cyan-300 font-semibold text-xs"><span id="hud-mem">0</span>%</span></div>
+              <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
+                <div id="hud-mem-bar" class="h-full bg-gradient-to-r from-cyan-400 to-sky-500 transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div id="hud-mem-detail" class="text-[9px] text-slate-500"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOP-RIGHT: Busca e varredura + Logs do Jarvis -->
+      <div class="flex flex-col gap-2.5 w-[275px] sm:w-[310px]">
+      <div class="hud-panel hud-corner rounded-lg px-3.5 py-2.5">
+        <div class="flex items-center justify-between border-b border-cyan-500/15 pb-1 mb-2">
+          <span class="font-hud font-semibold tracking-wider text-xs text-cyan-200">
+            BUSCA E VARREDURA
+          </span>
+          <span id="hud-scan-badge" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">EM ESPERA</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <canvas id="hud-radar-canvas" class="w-20 h-20 shrink-0"></canvas>
+          <div class="flex-1 flex flex-col justify-between h-20">
+            <div class="text-[10px] font-mono-tech text-slate-400 flex justify-between">
+              <span>TAXA</span>
+              <span id="hud-scan-rate" class="text-cyan-300">0.4 GB/s</span>
+            </div>
+            <div id="hud-bar-chart" class="flex items-end gap-1 h-11 pt-1"></div>
+            <div class="text-[9px] font-mono-tech text-slate-500 truncate">
+              SETOR: 0x7F // ÍNDICE DE ARQUIVOS
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logs ao vivo do Jarvis -->
+      <div class="hud-panel hud-corner rounded-lg px-3.5 py-2.5">
+        <div class="flex items-center justify-between border-b border-cyan-500/15 pb-1 mb-1.5">
+          <span class="font-hud font-semibold tracking-wider text-xs text-cyan-200">LOGS DO JARVIS</span>
+          <span id="hud-log-badge" class="text-[10px] font-mono-tech text-slate-400">AGUARDANDO</span>
+        </div>
+        <div id="hud-log" class="font-mono-tech text-[10px] leading-snug text-slate-300"></div>
+      </div>
+      </div>
+
+    </div>
+
+    <!-- Linha Inferior (acima do Dock) -->
+    <div class="flex items-end justify-between gap-4 pb-16 sm:pb-14">
+
+      <!-- BOTTOM-LEFT: Listening & Speech Synthesis -->
+      <div class="hud-panel hud-corner rounded-lg px-3.5 py-2.5 w-[275px] sm:w-[310px] hidden sm:block">
+        <div class="flex items-center justify-between border-b border-cyan-500/15 pb-1 mb-2">
+          <span class="font-hud font-semibold tracking-wider text-xs text-cyan-200">
+            ESCUTA E SÍNTESE DE VOZ
+          </span>
+          <span id="hud-audio-src" class="text-[10px] font-mono-tech text-slate-400">MIC</span>
+        </div>
+        <div class="h-16 w-full">
+          <canvas id="hud-audio-canvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <!-- BOTTOM-RIGHT: o que o Jarvis lembrou/aprendeu nesta conversa -->
+      <div class="hud-panel hud-corner rounded-lg px-3.5 py-2.5 w-[275px] sm:w-[310px] hidden md:block">
+        <div class="flex items-center justify-between border-b border-cyan-500/15 pb-1 mb-2">
+          <span class="font-hud font-semibold tracking-wider text-xs text-cyan-200">
+            MEMÓRIA // SEGUNDO CÉREBRO
+          </span>
+          <span id="hud-mem-feed-badge" class="text-[10px] font-mono-tech text-slate-400">VAZIO</span>
+        </div>
+        <div id="hud-mem-feed" class="font-mono-tech text-[10px] leading-snug text-slate-300 space-y-1 overflow-hidden max-h-28">
+          <div class="text-slate-500">Nada lembrado ou aprendido ainda.</div>
+        </div>
+        <!-- elementos antigos ainda usados pelo script de estados -->
+        <div id="hud-diag-log" hidden></div><span id="hud-calib-status" hidden></span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Botão de ligar/desligar o microfone do Jarvis -->
+  <button id="mic-toggle" class="mic-btn" type="button">
+    <span class="dot"></span>
+    <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><line class="slash" x1="4" y1="3" x2="20" y2="21"/></svg>
+    <span id="mic-label">Microfone ligado</span>
+  </button>
+
+  <!-- Legenda: o que o usuário falou e a resposta do Jarvis -->
+  <div class="subs">
+    <div class="chip" id="chip"></div>
+    <div class="user" id="user"></div>
+    <div class="reply" id="reply"></div>
+  </div>
+
+  <!-- Dock de Controles Inferior -->
+  <div id="control-dock" class="rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 max-w-[96vw]">
+    <button data-state="idle" class="dock-btn active px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-slate-300">Idle</button>
+    <button data-state="listening" class="dock-btn px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-slate-300">Ouvindo</button>
+    <button data-state="speaking" class="dock-btn px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-slate-300">Falando</button>
+    <button data-state="thinking" class="dock-btn px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-slate-300">Pensando</button>
+    <button data-state="searching" class="dock-btn px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-slate-300">Pesquisando</button>
+    <button data-state="testing" class="dock-btn px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-slate-300">Testando</button>
+    <button data-state="executing" class="dock-btn px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-emerald-300/90">Executando</button>
+    <button data-state="error" class="dock-btn px-2 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-rose-400/90">Erro</button>
+
+    <div class="w-px h-5 bg-cyan-500/20 mx-0.5 hidden sm:block"></div>
+
+    <button id="btn-mic" class="dock-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono-tech border border-transparent text-slate-300 flex items-center gap-1.5">
+      <span id="mic-indicator" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+      <span>Microfone</span>
+    </button>
+
+    <button id="btn-hud" class="dock-btn active px-2.5 py-1.5 rounded-lg text-[11px] font-mono-tech border border-cyan-500/40 text-cyan-200">
+      HUD
+    </button>
+
+    <div class="w-px h-5 bg-cyan-500/20 mx-1 hidden sm:block"></div>
+
+    <!-- Controle de Brilho (Bloom) em tempo real -->
+    <label class="flex items-center gap-2 px-1.5 text-[11px] font-mono-tech text-slate-300">
+      <span class="text-cyan-300/90">Brilho</span>
+      <input id="bloom-slider" type="range" min="0" max="1.2" step="0.02" value="0.42" class="bloom-slider w-20 sm:w-24" />
+      <span id="bloom-value" class="w-7 text-right text-slate-400">0.42</span>
+    </label>
+  </div>
+
+  <!-- Código Principal Three.js + Shaders + HUD + API -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    /**
+     * =========================================================================
+     * 1. CONFIGURAÇÃO DOS 8 ESTADOS REATIVOS
+     * =========================================================================
+     */
+    const STATE_CONFIGS = {
+      idle: {
+        label: 'STATUS: EM ESPERA // NÚCLEO NORMAL',
+        color1: new THREE.Color('#00d4ff'),
+        color2: new THREE.Color('#0055aa'),
+        colorGold: new THREE.Color('#ffb84d'),
+        turbulence: 0.24,
+        speed: 0.6,
+        goldMix: 0.28,
+        ringSpeed: 0.3,
+        pulseSpeed: 0.55,
+        scannerAlpha: 0.05,
+        tflops: 24.4
+      },
+      listening: {
+        label: 'STATUS: ATIVO // CAPTANDO VOZ',
+        color1: new THREE.Color('#00e5ff'),
+        color2: new THREE.Color('#0077cc'),
+        colorGold: new THREE.Color('#38bdf8'),
+        turbulence: 0.36,
+        speed: 0.95,
+        goldMix: 0.14,
+        ringSpeed: 0.65,
+        pulseSpeed: 1.0,
+        scannerAlpha: 0.07,
+        tflops: 46.8
+      },
+      speaking: {
+        label: 'STATUS: ATIVO // FALANDO',
+        color1: new THREE.Color('#00d4ff'),
+        color2: new THREE.Color('#0066cc'),
+        colorGold: new THREE.Color('#ffb84d'),
+        turbulence: 0.48,
+        speed: 1.25,
+        goldMix: 0.42,
+        ringSpeed: 0.85,
+        pulseSpeed: 1.35,
+        scannerAlpha: 0.08,
+        tflops: 61.5
+      },
+      thinking: {
+        label: 'STATUS: PROCESSANDO // PENSANDO',
+        color1: new THREE.Color('#ffb84d'),
+        color2: new THREE.Color('#00aadd'),
+        colorGold: new THREE.Color('#ff8822'),
+        turbulence: 0.72,
+        speed: 2.0,
+        goldMix: 0.78,
+        ringSpeed: 1.65,
+        pulseSpeed: 2.8,
+        scannerAlpha: 0.07,
+        tflops: 96.4
+      },
+      searching: {
+        label: 'STATUS: VARRENDO // BUSCA PROFUNDA',
+        color1: new THREE.Color('#00c8ff'),
+        color2: new THREE.Color('#004499'),
+        colorGold: new THREE.Color('#7dd3fc'),
+        turbulence: 0.32,
+        speed: 1.05,
+        goldMix: 0.16,
+        ringSpeed: 2.35,
+        pulseSpeed: 1.5,
+        scannerAlpha: 0.52,
+        tflops: 72.3
+      },
+      testing: {
+        label: 'STATUS: CALIBRANDO // DIAGNÓSTICO',
+        color1: new THREE.Color('#10b981'),
+        color2: new THREE.Color('#00b8d4'),
+        colorGold: new THREE.Color('#34d399'),
+        turbulence: 0.20,
+        speed: 0.85,
+        goldMix: 0.32,
+        ringSpeed: 0.45,
+        pulseSpeed: 1.15,
+        scannerAlpha: 0.16,
+        tflops: 50.2
+      },
+      executing: {
+        label: 'PROTOCOLO DE EXECUÇÃO // TAREFA ATIVA',
+        color1: new THREE.Color('#00ffaa'),
+        color2: new THREE.Color('#00e5ff'),
+        colorGold: new THREE.Color('#00ffaa'),
+        turbulence: 0.44,
+        speed: 1.75,
+        goldMix: 0.45,
+        ringSpeed: 2.8,
+        pulseSpeed: 3.4,
+        scannerAlpha: 0.14,
+        tflops: 88.7
+      },
+      error: {
+        label: 'FALHA CRÍTICA // ERRO DETECTADO',
+        color1: new THREE.Color('#ff1e38'),
+        color2: new THREE.Color('#880818'),
+        colorGold: new THREE.Color('#ff5500'),
+        turbulence: 0.82,
+        speed: 2.6,
+        goldMix: 0.65,
+        ringSpeed: 0.9,
+        pulseSpeed: 4.2,
+        scannerAlpha: 0.04,
+        tflops: 99.9
+      }
+    };
+
+    const state = {
+      mode: 'idle',
+      hudVisible: true,
+      micActive: false,
+      bloomBase: 0.42,
+      externalAudioLevel: null,
+      audioLevel: 0,
+      audioBins: new Float32Array(32),
+      customStatus: null,
+      customTflops: null
+    };
+
+    const smooth = {
+      color1: STATE_CONFIGS.idle.color1.clone(),
+      color2: STATE_CONFIGS.idle.color2.clone(),
+      colorGold: STATE_CONFIGS.idle.colorGold.clone(),
+      turbulence: STATE_CONFIGS.idle.turbulence,
+      speed: STATE_CONFIGS.idle.speed,
+      goldMix: STATE_CONFIGS.idle.goldMix,
+      ringSpeed: STATE_CONFIGS.idle.ringSpeed,
+      pulseSpeed: STATE_CONFIGS.idle.pulseSpeed,
+      scannerAlpha: STATE_CONFIGS.idle.scannerAlpha
+    };
+
+    function showToast(msg) {
+      document.getElementById('toast-text').textContent = msg;
+      document.getElementById('toast-banner').classList.remove('hidden');
+    }
+
+    /**
+     * =========================================================================
+     * 2. MOTOR DE ÁUDIO (WEB AUDIO API + FALLBACK SIMULADO)
+     * =========================================================================
+     */
+    class AudioController {
+      constructor() {
+        this.ctx = null;
+        this.analyser = null;
+        this.stream = null;
+        this.raw = null;
+        this.active = false;
+      }
+
+      async enable() {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Sem suporte a captura de áudio');
+          }
+          this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const AC = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AC();
+          this.analyser = this.ctx.createAnalyser();
+          this.analyser.fftSize = 128;
+          this.analyser.smoothingTimeConstant = 0.78;
+          const src = this.ctx.createMediaStreamSource(this.stream);
+          src.connect(this.analyser);
+          this.raw = new Uint8Array(this.analyser.frequencyBinCount);
+          this.active = true;
+          return true;
+        } catch (err) {
+          this.disable();
+          showToast('Microfone indisponível ou permissão negada. Usando simulação de áudio.');
+          return false;
+        }
+      }
+
+      disable() {
+        this.active = false;
+        if (this.stream) {
+          this.stream.getTracks().forEach(t => t.stop());
+          this.stream = null;
+        }
+        if (this.ctx) {
+          this.ctx.close().catch(() => {});
+          this.ctx = null;
+        }
+        this.analyser = null;
+      }
+
+      update(t) {
+        if (state.externalAudioLevel !== null) {
+          state.audioLevel = THREE.MathUtils.lerp(state.audioLevel, state.externalAudioLevel, 0.35);
+          for (let i = 0; i < state.audioBins.length; i++) {
+            const bell = Math.sin((i / state.audioBins.length) * Math.PI);
+            const v = state.audioLevel * bell * (0.65 + 0.35 * Math.sin(t * 9 + i * 0.55));
+            state.audioBins[i] = THREE.MathUtils.lerp(state.audioBins[i], Math.max(0, v), 0.35);
+          }
+          return;
+        }
+
+        if (this.active && this.analyser && this.raw) {
+          this.analyser.getByteFrequencyData(this.raw);
+          let sum = 0;
+          const step = Math.max(1, Math.floor(this.raw.length / state.audioBins.length));
+          for (let i = 0; i < state.audioBins.length; i++) {
+            const v = this.raw[i * step] / 255;
+            state.audioBins[i] = THREE.MathUtils.lerp(state.audioBins[i], v, 0.35);
+            sum += state.audioBins[i];
+          }
+          state.audioLevel = THREE.MathUtils.lerp(state.audioLevel, Math.min(1, (sum / state.audioBins.length) * 1.7), 0.3);
+          return;
+        }
+
+        // Simulação orgânica por estado
+        let targetAmp = 0.06;
+        if (state.mode === 'speaking') {
+          const phrase = Math.max(0, Math.sin(t * 1.9) * 0.6 + 0.4);
+          const syllable = Math.abs(Math.sin(t * 8.2) * Math.cos(t * 3.5));
+          targetAmp = 0.14 + phrase * syllable * 0.72;
+        } else if (state.mode === 'listening') {
+          targetAmp = 0.16 + Math.abs(Math.sin(t * 3.0) * Math.sin(t * 1.3)) * 0.42;
+        } else if (state.mode === 'thinking') {
+          targetAmp = 0.18 + Math.sin(t * 5.5) * 0.10;
+        } else if (state.mode === 'executing') {
+          targetAmp = 0.24 + Math.abs(Math.sin(t * 10.0)) * 0.22;
+        } else if (state.mode === 'error') {
+          targetAmp = (Math.sin(t * 16.0) > 0.65) ? 0.68 : 0.12;
+        }
+
+        state.audioLevel = THREE.MathUtils.lerp(state.audioLevel, targetAmp, 0.2);
+        for (let i = 0; i < state.audioBins.length; i++) {
+          const norm = i / state.audioBins.length;
+          const bell = Math.sin(norm * Math.PI);
+          const wave = 0.5 + 0.5 * Math.sin(t * 7.2 + i * 0.52) * Math.cos(t * 4.0 - i * 0.3);
+          const val = Math.min(1, targetAmp * bell * (0.4 + wave * 1.05));
+          state.audioBins[i] = THREE.MathUtils.lerp(state.audioBins[i], val, 0.25);
+        }
+      }
+    }
+
+    const audioCtrl = new AudioController();
+
+    /**
+     * =========================================================================
+     * 3. CENA THREE.JS + POST-PROCESSING CALIBRADO (SEM ESTOURO BRANCO)
+     * =========================================================================
+     */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x03070e, 0.028);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.2, 11.6); // a bit farther: the orb fits between the HUD panels
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.85;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 5.0;
+    controls.maxDistance = 15.5;
+    controls.enabled = false; // turned on only while the mouse is over the orb (see below)
+    controls.enableZoom = false;
+    controls.rotateSpeed = 0.7;
+    controls.target.set(0, 0, 0); // orb in the middle of the window
+
+    // Drag on the orb rotates it; drag elsewhere moves the desktop window.
+    // In full screen (window.__jarvisFull) the whole window rotates the orb.
+    (function () {
+      let overOrb = null, dragging = false, lastHit = false;
+      const hit = (e) => {
+        if (window.__jarvisFull) return true;
+        const r = Math.min(innerWidth, innerHeight) * 0.34;
+        return Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) < r;
+      };
+      const setOver = (v) => {
+        lastHit = v;
+        controls.enabled = v;
+        renderer.domElement.style.cursor = v ? (dragging ? 'grabbing' : 'grab') : '';
+        if (v !== overOrb) {
+          overOrb = v;
+          const api = window.pywebview && window.pywebview.api;
+          if (api && api.set_window_drag) api.set_window_drag(!v);
+        }
+      };
+      document.addEventListener('pointermove', (e) => { if (!dragging) setOver(hit(e)); });
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        if (lastHit) renderer.domElement.style.cursor = 'grabbing';
+      }, true);
+      window.addEventListener('pointerup', () => { dragging = false; setOver(lastHit); });
+      document.addEventListener('mouseleave', () => { if (!dragging) setOver(false); });
+      window.__jarvisSetFull = (v) => { window.__jarvisFull = v; overOrb = null; setOver(v); };
+    })();
+
+    // HUD size follows the window: .74 in the 760x540 window, larger in full screen.
+    function fitHud() {
+      const z = Math.max(0.6, Math.min(1.7, Math.min(innerWidth / 1030, innerHeight / 730)));
+      document.documentElement.style.setProperty('--hud-zoom', z.toFixed(3));
+      document.documentElement.style.setProperty('--subs-zoom', Math.max(1, z / 0.74).toFixed(3));
+    }
+    fitHud();
+    window.addEventListener('resize', fitHud);
+
+    // EffectComposer + UnrealBloomPass sutil + OutputPass
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.42, // strength controlada
+      0.35, // radius contido
+      0.38  // threshold alto para apenas destaques nítidos brilharem
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const coreGroup = new THREE.Group();
+    scene.add(coreGroup);
+
+    /**
+     * =========================================================================
+     * 4. NÚCLEO PROFUNDO ESCURO + 2 CAMADAS DE FILAMENTOS FRESNEL (GLSL)
+     * =========================================================================
+     */
+    // 4A. Esfera interna escura translúcida: absorve excesso de luz no centro e cria contraste
+    const darkCoreGeo = new THREE.SphereGeometry(1.18, 48, 48);
+    const darkCoreMat = new THREE.MeshBasicMaterial({
+      color: 0x020814,
+      transparent: true,
+      opacity: 0.76,
+      depthWrite: true
+    });
+    const darkCoreMesh = new THREE.Mesh(darkCoreGeo, darkCoreMat);
+    coreGroup.add(darkCoreMesh);
+
+    // 4B. Shaders GLSL com Simplex Noise 3D e Fresnel nítido (centro transparente, bordas luminosas)
+    const simplexNoiseGLSL = `
+      vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+      vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+      float snoise(vec3 v) {
+        const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+        const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+        vec3 i  = floor(v + dot(v, C.yyy));
+        vec3 x0 = v - i + dot(i, C.xxx);
+        vec3 g = step(x0.yzx, x0.xyz);
+        vec3 l = 1.0 - g;
+        vec3 i1 = min(g.xyz, l.zxy);
+        vec3 i2 = max(g.xyz, l.zxy);
+        vec3 x1 = x0 - i1 + C.xxx;
+        vec3 x2 = x0 - i2 + C.yyy;
+        vec3 x3 = x0 - D.yyy;
+        i = mod289(i);
+        vec4 p = permute(permute(permute(
+                  i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+        float n_ = 0.142857142857;
+        vec3 ns = n_ * D.wyz - D.xzx;
+        vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+        vec4 x_ = floor(j * ns.z);
+        vec4 y_ = floor(j - 7.0 * x_);
+        vec4 x = x_ * ns.x + ns.yyyy;
+        vec4 y = y_ * ns.x + ns.yyyy;
+        vec4 h = 1.0 - abs(x) - abs(y);
+        vec4 b0 = vec4(x.xy, y.xy);
+        vec4 b1 = vec4(x.zw, y.zw);
+        vec4 s0 = floor(b0)*2.0 + 1.0;
+        vec4 s1 = floor(b1)*2.0 + 1.0;
+        vec4 sh = -step(h, vec4(0.0));
+        vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+        vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+        vec3 p0 = vec3(a0.xy, h.x);
+        vec3 p1 = vec3(a0.zw, h.y);
+        vec3 p2 = vec3(a1.xy, h.z);
+        vec3 p3 = vec3(a1.zw, h.w);
+        vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+        p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+        vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+        m = m * m;
+        return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+      }
+    `;
+
+    const shellVertexShader = `
+      ${simplexNoiseGLSL}
+      uniform float uTime;
+      uniform float uTurbulence;
+      uniform float uAudioLevel;
+      uniform float uFreqScale;
+      uniform float uErrorGlitch;
+      uniform float uExecMode;
+      varying vec3 vNormal;
+      varying vec3 vViewPos;
+      varying float vNoise;
+      varying float vPosY;
+
+      void main() {
+        vec3 p = position * uFreqScale;
+        float n1 = snoise(p + vec3(uTime * 0.42, -uTime * 0.3, uTime * 0.22));
+        float n2 = snoise(p * 2.2 - vec3(uTime * 0.65, uTime * 0.45, -uTime * 0.35)) * 0.45;
+        float combined = n1 + n2;
+        vNoise = combined;
+
+        float displacement = combined * (uTurbulence * 0.32 + uAudioLevel * 0.34);
+
+        // Modo Executando: ondas mecânicas/computacionais rítmicas e precisas
+        if (uExecMode > 0.01) {
+          float mechWave = sin(position.y * 12.0 - uTime * 9.0) * cos(position.x * 8.0 + uTime * 5.0);
+          displacement += mechWave * 0.065 * uExecMode;
+        }
+
+        // Modo Erro: spikes de glitch e travamentos abruptos
+        if (uErrorGlitch > 0.01) {
+          float glitchTrigger = step(0.84, fract(sin(floor(uTime * 14.0) * 12.9898 + position.y * 4.0) * 43758.5453));
+          float spike = sin(position.y * 28.0 + uTime * 35.0) * glitchTrigger;
+          displacement += spike * 0.22 * uErrorGlitch;
+        }
+
+        vec3 newPos = position + normal * displacement;
+        vPosY = newPos.y;
+
+        vec4 mvPosition = modelViewMatrix * vec4(newPos, 1.0);
+        vViewPos = -mvPosition.xyz;
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `;
+
+    const shellFragmentShader = `
+      uniform vec3 uColor1;
+      uniform vec3 uColor2;
+      uniform vec3 uColorGold;
+      uniform float uGoldMix;
+      uniform float uAudioLevel;
+      uniform float uScanY;
+      uniform float uScanActive;
+      uniform float uIntensityScale;
+      uniform float uErrorGlitch;
+      uniform float uTime;
+
+      varying vec3 vNormal;
+      varying vec3 vViewPos;
+      varying float vNoise;
+      varying float vPosY;
+
+      void main() {
+        vec3 viewDir = normalize(vViewPos);
+        float ndotv = abs(dot(normalize(vNormal), viewDir));
+
+        // Fresnel acentuado: centro voltado para a câmera fica quase 0 (escuro/transparente)
+        float fresnel = pow(1.0 - ndotv, 3.0);
+
+        // Linhas finas de cristas de onda (filamentos nítidos sem preencher o miolo)
+        float ridge = 1.0 - smoothstep(0.0, 0.14, abs(vNoise));
+        float crest = smoothstep(0.55, 0.92, abs(vNoise));
+
+        vec3 col = mix(uColor2, uColor1, fresnel * 0.8 + ridge * 0.5);
+        col = mix(col, uColorGold, smoothstep(0.32, 0.82, vNoise) * uGoldMix);
+
+        // Faixa de varredura diagnóstica no modo Testando
+        float scanBand = exp(-abs(vPosY - uScanY) * 9.0) * uScanActive;
+        col += vec3(0.2, 0.9, 0.72) * scanBand * 0.65;
+
+        // Flicker de alerta no modo Erro
+        float alertPulse = 1.0 + uErrorGlitch * (0.28 * sin(uTime * 18.0));
+
+        // Alpha próximo de 0 no centro, visível apenas nas bordas e filamentos
+        float alpha = clamp(fresnel * 0.72 + ridge * 0.32 * (1.0 - ndotv * 0.7) + crest * 0.22 + scanBand * 0.45, 0.0, 0.82);
+
+        // Multiplicador controlado (0.35 - 0.75) para nunca estourar para branco
+        float energy = uIntensityScale * alertPulse * (0.42 + fresnel * 0.45 + ridge * 0.28 + uAudioLevel * 0.22);
+        gl_FragColor = vec4(col * energy, alpha);
+      }
+    `;
+
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uTurbulence: { value: smooth.turbulence },
+      uAudioLevel: { value: 0 },
+      uColor1: { value: smooth.color1.clone() },
+      uColor2: { value: smooth.color2.clone() },
+      uColorGold: { value: smooth.colorGold.clone() },
+      uGoldMix: { value: smooth.goldMix },
+      uScanY: { value: 0 },
+      uScanActive: { value: 0 },
+      uErrorGlitch: { value: 0 },
+      uExecMode: { value: 0 }
+    };
+
+    // Camada 1: Casca de ondas orgânicas internas
+    const innerShellGeo = new THREE.IcosahedronGeometry(1.36, 28);
+    const innerShellMat = new THREE.ShaderMaterial({
+      vertexShader: shellVertexShader,
+      fragmentShader: shellFragmentShader,
+      uniforms: {
+        ...sharedUniforms,
+        uFreqScale: { value: 1.55 },
+        uIntensityScale: { value: 0.62 }
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide
+    });
+    const innerShellMesh = new THREE.Mesh(innerShellGeo, innerShellMat);
+    coreGroup.add(innerShellMesh);
+
+    // Camada 2: Malha wireframe sutil externa
+    const outerShellGeo = new THREE.IcosahedronGeometry(1.62, 22);
+    const outerShellMat = new THREE.ShaderMaterial({
+      vertexShader: shellVertexShader,
+      fragmentShader: shellFragmentShader,
+      uniforms: {
+        ...sharedUniforms,
+        uFreqScale: { value: 1.1 },
+        uIntensityScale: { value: 0.48 }
+      },
+      transparent: true,
+      depthWrite: false,
+      wireframe: true
+    });
+    const outerShellMesh = new THREE.Mesh(outerShellGeo, outerShellMat);
+    coreGroup.add(outerShellMesh);
+
+    /**
+     * =========================================================================
+     * 5. MATRIZ DE SINAPSES NEURAIS 3D (70 NÓS + LINHAS FINAS + PULSOS DE DADOS)
+     * =========================================================================
+     */
+    function createCrispDotTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.22, 'rgba(255,255,255,0.85)');
+      grad.addColorStop(0.5, 'rgba(0,212,255,0.22)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const dotTex = createCrispDotTexture();
+    const neuralGroup = new THREE.Group();
+    coreGroup.add(neuralGroup);
+
+    const NODE_COUNT = 70;
+    const nodePositions = [];
+    const nodePosArr = new Float32Array(NODE_COUNT * 3);
+    const nodeColors = new Float32Array(NODE_COUNT * 3);
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+    for (let i = 0; i < NODE_COUNT; i++) {
+      const y = 1 - (i / (NODE_COUNT - 1)) * 2;
+      const r = Math.sqrt(1 - y * y);
+      const theta = goldenAngle * i;
+      // Distribuição em duas camadas (interna e externa ao redor do núcleo)
+      const rad = i % 3 === 0 ? 1.85 : 2.28;
+      const v = new THREE.Vector3(Math.cos(theta) * r * rad, y * rad, Math.sin(theta) * r * rad);
+      nodePositions.push(v);
+
+      nodePosArr[i * 3] = v.x;
+      nodePosArr[i * 3 + 1] = v.y;
+      nodePosArr[i * 3 + 2] = v.z;
+
+      const isGold = i % 4 === 0;
+      const col = isGold ? new THREE.Color('#ffb84d') : new THREE.Color('#00d4ff');
+      nodeColors[i * 3] = col.r;
+      nodeColors[i * 3 + 1] = col.g;
+      nodeColors[i * 3 + 2] = col.b;
+    }
+
+    const nodesGeo = new THREE.BufferGeometry();
+    nodesGeo.setAttribute('position', new THREE.BufferAttribute(nodePosArr, 3));
+    nodesGeo.setAttribute('color', new THREE.BufferAttribute(nodeColors, 3));
+
+    const nodesMat = new THREE.PointsMaterial({
+      size: 0.16,
+      map: dotTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    neuralGroup.add(new THREE.Points(nodesGeo, nodesMat));
+
+    // Arestas sinápticas finas e de baixa opacidade (0.18 - 0.28)
+    const synapseEdges = [];
+    for (let i = 0; i < NODE_COUNT; i++) {
+      for (let j = i + 1; j < NODE_COUNT; j++) {
+        if (nodePositions[i].distanceTo(nodePositions[j]) < 1.24) {
+          synapseEdges.push([i, j]);
+        }
+      }
+    }
+
+    const edgePosArr = new Float32Array(synapseEdges.length * 6);
+    const edgeColArr = new Float32Array(synapseEdges.length * 6);
+    for (let k = 0; k < synapseEdges.length; k++) {
+      const [i, j] = synapseEdges[k];
+      edgePosArr[k * 6] = nodePositions[i].x;
+      edgePosArr[k * 6 + 1] = nodePositions[i].y;
+      edgePosArr[k * 6 + 2] = nodePositions[i].z;
+      edgePosArr[k * 6 + 3] = nodePositions[j].x;
+      edgePosArr[k * 6 + 4] = nodePositions[j].y;
+      edgePosArr[k * 6 + 5] = nodePositions[j].z;
+    }
+
+    const edgesGeo = new THREE.BufferGeometry();
+    edgesGeo.setAttribute('position', new THREE.BufferAttribute(edgePosArr, 3));
+    edgesGeo.setAttribute('color', new THREE.BufferAttribute(edgeColArr, 3));
+
+    const edgesMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false
+    });
+    neuralGroup.add(new THREE.LineSegments(edgesGeo, edgesMat));
+
+    // Pulsos de dados animados viajando ao longo das arestas
+    const PULSE_COUNT = Math.min(36, synapseEdges.length);
+    const pulses = [];
+    const pulsePosArr = new Float32Array(PULSE_COUNT * 3);
+    const pulseColArr = new Float32Array(PULSE_COUNT * 3);
+
+    for (let i = 0; i < PULSE_COUNT; i++) {
+      const edgeIdx = Math.floor((i / PULSE_COUNT) * synapseEdges.length);
+      pulses.push({
+        edgeIdx,
+        t: Math.random(),
+        speed: 0.35 + Math.random() * 0.55,
+        isGold: i % 3 === 0
+      });
+    }
+
+    const pulsesGeo = new THREE.BufferGeometry();
+    pulsesGeo.setAttribute('position', new THREE.BufferAttribute(pulsePosArr, 3));
+    pulsesGeo.setAttribute('color', new THREE.BufferAttribute(pulseColArr, 3));
+
+    const pulsesMat = new THREE.PointsMaterial({
+      size: 0.13,
+      map: dotTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    neuralGroup.add(new THREE.Points(pulsesGeo, pulsesMat));
+
+    /**
+     * =========================================================================
+     * 6. ANÉIS GIROSCÓPICOS HUD 3D (COM MARCAS E NÚMEROS DE GRAUS)
+     * =========================================================================
+     */
+    function createHudRingTexture({ color = '#00d4ff', ticks = 120, showDegrees = true }) {
+      const size = 1024;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const cx = size / 2, cy = size / 2;
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+
+      // Círculos finos
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.38;
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.415, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Marcas de grau
+      for (let i = 0; i < ticks; i++) {
+        const a = (i / ticks) * Math.PI * 2;
+        const isMajor = i % 10 === 0;
+        const r1 = size * (isMajor ? 0.418 : 0.442);
+        const r2 = size * 0.46;
+        ctx.globalAlpha = isMajor ? 0.78 : 0.32;
+        ctx.lineWidth = isMajor ? 2.4 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+        ctx.stroke();
+
+        // Números de graus a cada 30°
+        if (showDegrees && i % (ticks / 12) === 0) {
+          const deg = Math.round((i / ticks) * 360);
+          ctx.save();
+          ctx.translate(cx + Math.cos(a) * size * 0.39, cy + Math.sin(a) * size * 0.39);
+          ctx.rotate(a + Math.PI / 2);
+          ctx.globalAlpha = 0.65;
+          ctx.font = '600 18px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(deg).padStart(3, '0'), 0, 0);
+          ctx.restore();
+        }
+      }
+
+      // Arcos segmentados externos
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 4;
+      for (let s = 0; s < 4; s++) {
+        const start = s * (Math.PI / 2) + 0.22;
+        ctx.beginPath();
+        ctx.arc(cx, cy, size * 0.478, start, start + 0.42);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createScannerWedgeTexture() {
+      const size = 512;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const cx = size / 2, cy = size / 2;
+
+      const grad = ctx.createRadialGradient(cx, cy, 16, cx, cy, size * 0.47);
+      grad.addColorStop(0, 'rgba(0, 212, 255, 0.01)');
+      grad.addColorStop(0.75, 'rgba(0, 212, 255, 0.35)');
+      grad.addColorStop(1, 'rgba(125, 211, 252, 0.72)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, size * 0.47, -0.42, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + size * 0.47, cy);
+      ctx.stroke();
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    const hudRingsGroup = new THREE.Group();
+    coreGroup.add(hudRingsGroup);
+
+    const ringTexCyan = createHudRingTexture({ color: '#00d4ff', ticks: 120, showDegrees: true });
+    const ringTexIce = createHudRingTexture({ color: '#7dd3fc', ticks: 72, showDegrees: false });
+
+    const ring1 = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.3, 6.3),
+      new THREE.MeshBasicMaterial({ map: ringTexCyan, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false })
+    );
+    hudRingsGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.5, 5.5),
+      new THREE.MeshBasicMaterial({ map: ringTexIce, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring2.rotation.x = Math.PI * 0.34;
+    ring2.rotation.y = Math.PI * 0.16;
+    hudRingsGroup.add(ring2);
+
+    // Anel equatorial inclinado + Feixe de radar
+    const equatorialGroup = new THREE.Group();
+    equatorialGroup.rotation.x = Math.PI * 0.44;
+    hudRingsGroup.add(equatorialGroup);
+
+    const eqRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.7, 7.7),
+      new THREE.MeshBasicMaterial({ map: ringTexCyan, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false })
+    );
+    equatorialGroup.add(eqRing);
+
+    const scannerMat = new THREE.MeshBasicMaterial({
+      map: createScannerWedgeTexture(),
+      transparent: true,
+      opacity: 0.05,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const scannerMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.3, 7.3), scannerMat);
+    equatorialGroup.add(scannerMesh);
+
+    /**
+     * =========================================================================
+     * 7. HALO DE 1.200 MICRO-PARTÍCULAS ORBITAIS SUTIS
+     * =========================================================================
+     */
+    const PARTICLE_COUNT = 1200;
+    const pPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const pColors = new Float32Array(PARTICLE_COUNT * 3);
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const isEquatorial = i < 420;
+      let x, y, z;
+      if (isEquatorial) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 2.6 + Math.random() * 2.1;
+        x = Math.cos(a) * r;
+        y = (Math.random() - 0.5) * 0.4;
+        z = Math.sin(a) * r;
+      } else {
+        const u = Math.random();
+        const v = Math.random();
+        const theta = 2 * Math.PI * u;
+        const phi = Math.acos(2 * v - 1);
+        const r = 2.1 + Math.random() * 2.4;
+        x = r * Math.sin(phi) * Math.cos(theta);
+        y = r * Math.sin(phi) * Math.sin(theta);
+        z = r * Math.cos(phi);
+      }
+      pPositions[i * 3] = x;
+      pPositions[i * 3 + 1] = y;
+      pPositions[i * 3 + 2] = z;
+
+      const col = Math.random() > 0.8 ? new THREE.Color('#ffb84d') : new THREE.Color('#00d4ff');
+      pColors[i * 3] = col.r;
+      pColors[i * 3 + 1] = col.g;
+      pColors[i * 3 + 2] = col.b;
+    }
+
+    const haloGeo = new THREE.BufferGeometry();
+    haloGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    haloGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+
+    const haloMat = new THREE.PointsMaterial({
+      size: 0.042,
+      map: dotTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false
+    });
+    const haloPoints = new THREE.Points(haloGeo, haloMat);
+    coreGroup.add(haloPoints);
+
+    /**
+     * Campo de pontos 3D ao redor do orbe (fundo com profundidade).
+     * Enquanto o Jarvis fala, ondas saem do orbe no ritmo da voz e empurram
+     * os pontos para fora, com mais brilho.
+     */
+    const FIELD_COUNT = 2200;
+    const fPos = new Float32Array(FIELD_COUNT * 3);
+    const fSeed = new Float32Array(FIELD_COUNT);
+    for (let i = 0; i < FIELD_COUNT; i++) {
+      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
+      const r = 6.5 + Math.pow(Math.random(), 0.7) * 26.0;
+      const k = Math.sqrt(1 - u * u);
+      fPos[i * 3] = r * k * Math.cos(th);
+      fPos[i * 3 + 1] = r * u * 0.8;
+      fPos[i * 3 + 2] = r * k * Math.sin(th);
+      fSeed[i] = Math.random();
+    }
+    const fieldGeo = new THREE.BufferGeometry();
+    fieldGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+    fieldGeo.setAttribute('aSeed', new THREE.BufferAttribute(fSeed, 1));
+    const fieldUniforms = {
+      uTime: { value: 0 },
+      uVoice: { value: 0 },
+      uPixel: { value: Math.min(window.devicePixelRatio || 1, 1.5) },
+      uColorA: { value: new THREE.Color('#38d8ff') },
+      uColorB: { value: new THREE.Color('#ffb84d') },
+    };
+    const fieldMat = new THREE.ShaderMaterial({
+      uniforms: fieldUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute float aSeed;
+        uniform float uTime, uVoice, uPixel;
+        varying float vAlpha, vWave, vSeed;
+        void main() {
+          vec3 p = position;
+          float r = length(p);
+          vec3 dir = p / max(r, 0.001);
+          // ondas que saem do orbe; a amplitude segue a voz
+          float wave = sin(r * 0.62 - uTime * 5.2 + aSeed * 0.6);
+          float push = uVoice * (0.55 + 0.45 * wave) * 1.6;
+          p += dir * push;
+          // deriva lenta, cada ponto com seu ritmo
+          p += vec3(sin(uTime * 0.21 + aSeed * 40.0), cos(uTime * 0.17 + aSeed * 23.0), sin(uTime * 0.19 + aSeed * 11.0)) * 0.22;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          float depth = -mv.z;
+          float twinkle = 0.65 + 0.35 * sin(uTime * (1.2 + aSeed * 2.5) + aSeed * 60.0);
+          vWave = max(wave, 0.0) * uVoice;
+          vSeed = aSeed;
+          // some perto da câmera e longe demais
+          vAlpha = twinkle * smoothstep(2.0, 6.0, depth) * (1.0 - smoothstep(30.0, 42.0, depth));
+          float size = (1.4 + aSeed * 2.0) * (1.0 + uVoice * 0.9 + vWave * 1.4);
+          gl_PointSize = clamp(size * uPixel * 26.0 / depth, 0.0, 9.0 * uPixel);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform vec3 uColorA, uColorB;
+        uniform float uVoice;
+        varying float vAlpha, vWave, vSeed;
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          float d = length(c);
+          if (d > 0.5) discard;
+          float soft = smoothstep(0.5, 0.0, d);
+          vec3 col = mix(uColorA, uColorB, step(0.86, vSeed) * 0.8 + vWave * 0.5);
+          float a = vAlpha * soft * (0.62 + uVoice * 0.35 + vWave * 0.9);
+          gl_FragColor = vec4(col, a);
+        }`,
+    });
+    const starField = new THREE.Points(fieldGeo, fieldMat);
+    starField.frustumCulled = false;
+    scene.add(starField);
+    let fieldVoice = 0;
+
+    /**
+     * =========================================================================
+     * 8. HUD 2D CANVASES (REDE NEURAL, RADAR, AUDIO SPECTRUM, LOG HEX)
+     * =========================================================================
+     */
+    // Mini gráfico de barras (Top-Right)
+    const barChartEl = document.getElementById('hud-bar-chart');
+    const hudBars = [];
+    for (let i = 0; i < 12; i++) {
+      const b = document.createElement('div');
+      b.className = 'flex-1 bg-cyan-400/70 rounded-t-sm transition-all duration-150';
+      b.style.height = '18%';
+      barChartEl.appendChild(b);
+      hudBars.push(b);
+    }
+
+    const neuralCanvas = document.getElementById('hud-neural-canvas');
+    const neuralCtx = neuralCanvas.getContext('2d');
+    const radarCanvas = document.getElementById('hud-radar-canvas');
+    const radarCtx = radarCanvas.getContext('2d');
+    const audioCanvas = document.getElementById('hud-audio-canvas');
+    const audioCtx2D = audioCanvas.getContext('2d');
+
+    const miniLayers = [[14, 14], [14, 28], [14, 42], [44, 10], [44, 22], [44, 34], [44, 46], [74, 16], [74, 30], [74, 44], [98, 28]];
+    const miniGroups = [[0, 1, 2], [3, 4, 5, 6], [7, 8, 9], [10]];
+
+    function drawMiniNeural(t) {
+      if (!state.hudVisible) return;
+      const w = 112, h = 56;
+      if (neuralCanvas.width !== w) { neuralCanvas.width = w; neuralCanvas.height = h; }
+      neuralCtx.clearRect(0, 0, w, h);
+
+      neuralCtx.strokeStyle = 'rgba(0, 212, 255, 0.22)';
+      neuralCtx.lineWidth = 0.8;
+      for (let l = 0; l < miniGroups.length - 1; l++) {
+        for (const a of miniGroups[l]) {
+          for (const b of miniGroups[l + 1]) {
+            neuralCtx.beginPath();
+            neuralCtx.moveTo(miniLayers[a][0], miniLayers[a][1]);
+            neuralCtx.lineTo(miniLayers[b][0], miniLayers[b][1]);
+            neuralCtx.stroke();
+          }
+        }
+      }
+
+      miniLayers.forEach(([x, y], idx) => {
+        const active = Math.sin(t * (state.mode === 'thinking' ? 8 : 2.5) + idx * 1.3) > 0.45;
+        neuralCtx.fillStyle = active ? '#ffb84d' : '#00d4ff';
+        neuralCtx.beginPath();
+        neuralCtx.arc(x, y, active ? 2.8 : 2.0, 0, Math.PI * 2);
+        neuralCtx.fill();
+      });
+    }
+
+    function drawMiniRadar(t) {
+      if (!state.hudVisible) return;
+      const s = 80;
+      if (radarCanvas.width !== s) { radarCanvas.width = s; radarCanvas.height = s; }
+      radarCtx.clearRect(0, 0, s, s);
+      const cx = 40, cy = 40, r = 34;
+
+      radarCtx.strokeStyle = 'rgba(0, 212, 255, 0.24)';
+      radarCtx.lineWidth = 1;
+      [r, r * 0.66, r * 0.33].forEach(rad => {
+        radarCtx.beginPath();
+        radarCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+        radarCtx.stroke();
+      });
+
+      const sweepSpeed = state.mode === 'searching' ? 4.5 : 1.2;
+      const a = t * sweepSpeed;
+      radarCtx.fillStyle = 'rgba(0, 212, 255, 0.22)';
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy);
+      radarCtx.arc(cx, cy, r, a - 0.65, a);
+      radarCtx.closePath();
+      radarCtx.fill();
+
+      radarCtx.strokeStyle = '#00d4ff';
+      radarCtx.lineWidth = 1.4;
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy);
+      radarCtx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      radarCtx.stroke();
+
+      // Blips
+      radarCtx.fillStyle = '#ffb84d';
+      radarCtx.beginPath();
+      radarCtx.arc(54, 24, 2, 0, Math.PI * 2);
+      radarCtx.fill();
+    }
+
+    function drawHudAudioSpectrum(t) {
+      if (!state.hudVisible) return;
+      const rect = audioCanvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+      if (audioCanvas.width !== Math.floor(rect.width) || audioCanvas.height !== Math.floor(rect.height)) {
+        audioCanvas.width = Math.floor(rect.width);
+        audioCanvas.height = Math.floor(rect.height);
+      }
+      const w = audioCanvas.width;
+      const h = audioCanvas.height;
+      audioCtx2D.clearRect(0, 0, w, h);
+
+      // Espectro circular à esquerda
+      const rcx = 28, rcy = h / 2, rad = 17;
+      audioCtx2D.strokeStyle = 'rgba(0, 212, 255, 0.22)';
+      audioCtx2D.lineWidth = 1.2;
+      audioCtx2D.beginPath();
+      audioCtx2D.arc(rcx, rcy, rad, 0, Math.PI * 2);
+      audioCtx2D.stroke();
+
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 + t;
+        const val = state.audioBins[i % state.audioBins.length];
+        audioCtx2D.strokeStyle = val > 0.55 ? '#ffb84d' : '#00d4ff';
+        audioCtx2D.beginPath();
+        audioCtx2D.moveTo(rcx + Math.cos(a) * (rad - 3), rcy + Math.sin(a) * (rad - 3));
+        audioCtx2D.lineTo(rcx + Math.cos(a) * (rad + val * 10), rcy + Math.sin(a) * (rad + val * 10));
+        audioCtx2D.stroke();
+      }
+
+      // Barras à direita
+      const startX = 64;
+      const count = 24;
+      const bw = Math.max(2, ((w - startX - 4) / count) - 2);
+      for (let i = 0; i < count; i++) {
+        const val = state.audioBins[i % state.audioBins.length];
+        const bh = Math.max(3, val * (h - 10));
+        audioCtx2D.fillStyle = val > 0.65 ? '#ffb84d' : '#00d4ff';
+        audioCtx2D.fillRect(startX + i * (bw + 2), h - bh - 2, bw, bh);
+      }
+    }
+
+    // Log hex ao vivo (Bottom-Right)
+    const hexEvents = [
+      'SINCRONIA DO NÚCLEO: OK [0.3ms]',
+      'CASCA FRESNEL: PROFUNDIDADE OK',
+      'PULSO SINÁPTICO: 70 NÓS',
+      'ANEL GIROSCÓPICO: ALINHADO 0.00°',
+      'ANÁLISE DE ÁUDIO: PRONTA',
+      'LIMIAR DO BRILHO: 0.38'
+    ];
+    const execEvents = [
+      'FILA DE TAREFAS: [16/16]',
+      'EXECUÇÃO: VAZÃO 98.4%',
+      'MEMÓRIA: FLUXO DIRETO',
+      'GIROSCÓPIO: SINCRONIA ATIVA'
+    ];
+    const errorEvents = [
+      'ERR_0xF91 // FALHA NO KERNEL',
+      'FALHA_0xC4 // DESSINCRONIA',
+      'AVISO_0xE2 // PICO DE TENSÃO',
+      'CRIT_0xA0 // ERRO NO NÚCLEO'
+    ];
+    let hexCounter = 0x04A5;
+
+    setInterval(() => {
+      if (!state.hudVisible) return;
+      const cfg = STATE_CONFIGS[state.mode];
+
+      const tflopsVal = state.customTflops !== null
+        ? state.customTflops
+        : Math.max(10, cfg.tflops + (Math.random() - 0.5) * 3.8 + state.audioLevel * 14);
+      document.getElementById('hud-tflops').textContent = Math.round(Number(tflopsVal));
+      document.getElementById('hud-tflops-bar').style.width = `${Math.min(100, tflopsVal)}%`;
+
+      const scanMult = state.mode === 'searching' || state.mode === 'executing' ? 1.0 : state.mode === 'error' ? 0.95 : 0.32;
+      hudBars.forEach(b => {
+        b.style.height = `${Math.round(12 + Math.random() * 88 * scanMult)}%`;
+        b.className = state.mode === 'error'
+          ? 'flex-1 bg-rose-500/80 rounded-t-sm transition-all duration-150'
+          : state.mode === 'executing'
+            ? 'flex-1 bg-emerald-400/80 rounded-t-sm transition-all duration-150'
+            : 'flex-1 bg-cyan-400/70 rounded-t-sm transition-all duration-150';
+      });
+      document.getElementById('hud-scan-rate').textContent =
+        state.mode === 'error'
+          ? 'FALHA'
+          : state.mode === 'executing'
+            ? `${(12.4 + Math.random() * 4.2).toFixed(1)} GB/s`
+            : state.mode === 'searching'
+              ? `${(4.5 + Math.random() * 3.2).toFixed(1)} GB/s`
+              : '0.4 GB/s';
+
+      if (state.mode === 'testing' || state.mode === 'executing' || state.mode === 'error' || Math.random() < 0.3) {
+        const logEl = document.getElementById('hud-diag-log');
+        const div = document.createElement('div');
+        const pool = state.mode === 'error' ? errorEvents : state.mode === 'executing' ? execEvents : hexEvents;
+        const msg = pool[hexCounter % pool.length];
+        div.textContent = `0x${(hexCounter++).toString(16).toUpperCase().padStart(4, '0')} // ${msg}`;
+        if (state.mode === 'error') div.className = 'text-rose-400';
+        else if (state.mode === 'executing') div.className = 'text-emerald-300';
+        logEl.appendChild(div);
+        while (logEl.children.length > 4) logEl.removeChild(logEl.firstChild);
+      }
+    }, 320);
+
+    /**
+     * =========================================================================
+     * 9. API GLOBAL PARA INTEGRAÇÃO (window.JARVIS)
+     * =========================================================================
+     */
+    function applyStateUI(modeName) {
+      state.mode = modeName;
+      document.querySelectorAll('#control-dock [data-state]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.state === modeName);
+      });
+      if (!state.customStatus) {
+        document.getElementById('hud-status-text').textContent = STATE_CONFIGS[modeName].label;
+      }
+
+      const hudLayer = document.getElementById('hud-layer');
+      const statusDot = document.getElementById('hud-status-dot');
+      const calibStatus = document.getElementById('hud-calib-status');
+      const scanBadge = document.getElementById('hud-scan-badge');
+
+      hudLayer.classList.toggle('hud-alert', modeName === 'error');
+      hudLayer.classList.toggle('hud-exec', modeName === 'executing');
+
+      if (modeName === 'error') {
+        statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-ping';
+        calibStatus.textContent = 'FALHA';
+        calibStatus.className = 'text-[10px] font-mono-tech text-rose-400';
+        scanBadge.textContent = 'ALERTA';
+        scanBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300';
+      } else if (modeName === 'executing') {
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        calibStatus.textContent = 'EXECUTANDO';
+        calibStatus.className = 'text-[10px] font-mono-tech text-emerald-300';
+        scanBadge.textContent = 'EXECUÇÃO';
+        scanBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      } else if (modeName === 'searching') {
+        statusDot.className = 'w-2 h-2 rounded-full bg-cyan-400';
+        calibStatus.textContent = 'ONLINE';
+        calibStatus.className = 'text-[10px] font-mono-tech text-emerald-400';
+        scanBadge.textContent = 'VARRENDO';
+        scanBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300';
+      } else {
+        statusDot.className = 'w-2 h-2 rounded-full bg-cyan-400';
+        calibStatus.textContent = 'ONLINE';
+        calibStatus.className = 'text-[10px] font-mono-tech text-emerald-400';
+        scanBadge.textContent = 'EM ESPERA';
+        scanBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300';
+      }
+    }
+
+    const bloomSlider = document.getElementById('bloom-slider');
+    const bloomValueEl = document.getElementById('bloom-value');
+
+    window.JARVIS = {
+      setState(stateName) {
+        if (STATE_CONFIGS[stateName]) applyStateUI(stateName);
+      },
+      setAudioLevel(level) {
+        if (level === null || level === undefined) {
+          state.externalAudioLevel = null;
+          document.getElementById('hud-audio-src').textContent = state.micActive ? 'MIC' : 'SIM';
+        } else {
+          state.externalAudioLevel = Math.max(0, Math.min(1, Number(level)));
+          document.getElementById('hud-audio-src').textContent = 'API';
+        }
+      },
+      setHUDVisible(visible) {
+        state.hudVisible = Boolean(visible);
+        document.getElementById('hud-layer').classList.toggle('hud-hidden', !state.hudVisible);
+        document.getElementById('btn-hud').classList.toggle('active', state.hudVisible);
+      },
+      setBloom(strength) {
+        const val = Math.max(0, Math.min(1.5, Number(strength)));
+        state.bloomBase = val;
+        bloomPass.strength = val;
+        bloomSlider.value = Math.min(1.2, val);
+        bloomValueEl.textContent = val.toFixed(2);
+      },
+      setTelemetry(obj) {
+        if (!obj) {
+          state.customStatus = null;
+          state.customTflops = null;
+          document.getElementById('hud-status-text').textContent = STATE_CONFIGS[state.mode].label;
+          return;
+        }
+        if (typeof obj === 'string') {
+          state.customStatus = obj;
+          document.getElementById('hud-status-text').textContent = obj;
+        } else if (typeof obj === 'object') {
+          if (obj.status !== undefined) {
+            state.customStatus = obj.status;
+            document.getElementById('hud-status-text').textContent = obj.status;
+          }
+          if (obj.tflops !== undefined) {
+            state.customTflops = obj.tflops;
+          }
+        }
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 10. EVENTOS DE INTERFACE & RESIZE
+     * =========================================================================
+     */
+    document.querySelectorAll('#control-dock [data-state]').forEach(btn => {
+      btn.addEventListener('click', () => window.JARVIS.setState(btn.dataset.state));
+    });
+
+    document.getElementById('btn-hud').addEventListener('click', () => {
+      window.JARVIS.setHUDVisible(!state.hudVisible);
+    });
+
+    bloomSlider.addEventListener('input', (e) => {
+      window.JARVIS.setBloom(parseFloat(e.target.value));
+    });
+
+    const btnMic = document.getElementById('btn-mic');
+    const micInd = document.getElementById('mic-indicator');
+    btnMic.addEventListener('click', async () => {
+      if (!state.micActive) {
+        const ok = await audioCtrl.enable();
+        if (ok) {
+          state.micActive = true;
+          btnMic.classList.add('active');
+          micInd.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+          document.getElementById('hud-audio-src').textContent = 'MIC';
+          if (state.mode === 'idle') window.JARVIS.setState('listening');
+        }
+      } else {
+        audioCtrl.disable();
+        state.micActive = false;
+        btnMic.classList.remove('active');
+        micInd.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+        document.getElementById('hud-audio-src').textContent = 'SIM';
+      }
+    });
+
+    document.getElementById('toast-close').addEventListener('click', () => {
+      document.getElementById('toast-banner').classList.add('hidden');
+    });
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+    });
+
+    /**
+     * =========================================================================
+     * 11. LOOP PRINCIPAL DE ANIMAÇÃO (60FPS)
+     * =========================================================================
+     */
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      elapsed += dt;
+
+      audioCtrl.update(elapsed);
+
+      const cfg = STATE_CONFIGS[state.mode];
+      // Transição imediata/acentuada ao entrar no modo Erro
+      const lerpAmt = Math.min(1, dt * (state.mode === 'error' ? 14.0 : 4.5));
+
+      smooth.color1.lerp(cfg.color1, lerpAmt);
+      smooth.color2.lerp(cfg.color2, lerpAmt);
+      smooth.colorGold.lerp(cfg.colorGold, lerpAmt);
+      smooth.turbulence = THREE.MathUtils.lerp(smooth.turbulence, cfg.turbulence, lerpAmt);
+      smooth.speed = THREE.MathUtils.lerp(smooth.speed, cfg.speed, lerpAmt);
+      smooth.goldMix = THREE.MathUtils.lerp(smooth.goldMix, cfg.goldMix, lerpAmt);
+      smooth.ringSpeed = THREE.MathUtils.lerp(smooth.ringSpeed, cfg.ringSpeed, lerpAmt);
+      smooth.pulseSpeed = THREE.MathUtils.lerp(smooth.pulseSpeed, cfg.pulseSpeed, lerpAmt);
+      smooth.scannerAlpha = THREE.MathUtils.lerp(smooth.scannerAlpha, cfg.scannerAlpha, lerpAmt);
+
+      // Uniforms dos shaders
+      sharedUniforms.uTime.value += dt * smooth.speed;
+      sharedUniforms.uTurbulence.value = smooth.turbulence;
+      sharedUniforms.uAudioLevel.value = state.audioLevel;
+      sharedUniforms.uColor1.value.copy(smooth.color1);
+      sharedUniforms.uColor2.value.copy(smooth.color2);
+      sharedUniforms.uColorGold.value.copy(smooth.colorGold);
+      sharedUniforms.uGoldMix.value = smooth.goldMix;
+      sharedUniforms.uScanY.value = Math.sin(elapsed * 2.5) * 1.55;
+      sharedUniforms.uScanActive.value = THREE.MathUtils.lerp(
+        sharedUniforms.uScanActive.value,
+        state.mode === 'testing' ? 1.0 : 0.0,
+        lerpAmt
+      );
+      sharedUniforms.uErrorGlitch.value = THREE.MathUtils.lerp(
+        sharedUniforms.uErrorGlitch.value,
+        state.mode === 'error' ? 1.0 : 0.0,
+        lerpAmt
+      );
+      sharedUniforms.uExecMode.value = THREE.MathUtils.lerp(
+        sharedUniforms.uExecMode.value,
+        state.mode === 'executing' ? 1.0 : 0.0,
+        lerpAmt
+      );
+
+      // Escala suave reativa ao áudio
+      const pulseScale = 1.0 + state.audioLevel * 0.11 + Math.sin(elapsed * 1.8) * 0.012;
+      innerShellMesh.scale.setScalar(pulseScale);
+      outerShellMesh.scale.setScalar(pulseScale);
+      innerShellMesh.rotation.y += dt * 0.2 * smooth.speed;
+      outerShellMesh.rotation.y -= dt * 0.28 * smooth.speed;
+
+      // Matriz neural e pulsos viajando pelas arestas
+      neuralGroup.rotation.y += dt * 0.12 * smooth.speed;
+      neuralGroup.rotation.x = Math.sin(elapsed * 0.25) * 0.1;
+
+      const eColAttr = edgesGeo.attributes.color;
+      for (let k = 0; k < synapseEdges.length; k++) {
+        const col = (k % 4 === 0) ? smooth.colorGold : smooth.color1;
+        eColAttr.setXYZ(k * 2, col.r, col.g, col.b);
+        eColAttr.setXYZ(k * 2 + 1, col.r, col.g, col.b);
+      }
+      eColAttr.needsUpdate = true;
+
+      const pPosAttr = pulsesGeo.attributes.position;
+      const pColAttr = pulsesGeo.attributes.color;
+      for (let i = 0; i < pulses.length; i++) {
+        const p = pulses[i];
+        p.t += dt * p.speed * smooth.pulseSpeed;
+        if (p.t >= 1) {
+          p.t = 0;
+          p.edgeIdx = Math.floor(Math.random() * synapseEdges.length);
+        }
+        const [a, b] = synapseEdges[p.edgeIdx];
+        const va = nodePositions[a];
+        const vb = nodePositions[b];
+        pPosAttr.setXYZ(
+          i,
+          va.x + (vb.x - va.x) * p.t,
+          va.y + (vb.y - va.y) * p.t,
+          va.z + (vb.z - va.z) * p.t
+        );
+        const col = p.isGold ? smooth.colorGold : smooth.color1;
+        pColAttr.setXYZ(i, col.r, col.g, col.b);
+      }
+      pPosAttr.needsUpdate = true;
+      pColAttr.needsUpdate = true;
+
+      // Anéis giroscópicos HUD 3D
+      if (state.mode === 'testing') {
+        ring1.rotation.z = THREE.MathUtils.lerp(ring1.rotation.z, 0, dt * 2.5);
+        ring2.rotation.z = THREE.MathUtils.lerp(ring2.rotation.z, 0, dt * 2.5);
+      } else if (state.mode === 'executing') {
+        // Contra-rotação sincronizada em alta velocidade com alinhamento operacional
+        ring1.rotation.z += dt * 1.15;
+        ring2.rotation.z -= dt * 1.15;
+        ring2.rotation.x = THREE.MathUtils.lerp(ring2.rotation.x, Math.PI * 0.25, dt * 3.0);
+      } else if (state.mode === 'error') {
+        // Rotação errática com micro-travamentos
+        const stall = Math.sin(elapsed * 11.0) > 0.35 ? 0.0 : 1.0;
+        const jitter = (Math.random() - 0.5) * 0.06;
+        ring1.rotation.z += dt * 1.8 * stall + jitter;
+        ring2.rotation.z -= dt * 2.2 * stall - jitter;
+      } else {
+        ring1.rotation.z += dt * 0.16 * smooth.ringSpeed;
+        ring2.rotation.z -= dt * 0.26 * smooth.ringSpeed;
+        ring2.rotation.x = THREE.MathUtils.lerp(ring2.rotation.x, Math.PI * 0.34, dt * 2.0);
+      }
+      eqRing.rotation.z += dt * 0.11 * smooth.ringSpeed;
+      scannerMesh.rotation.z -= dt * (state.mode === 'searching' ? 2.6 : 0.55);
+      scannerMat.opacity = smooth.scannerAlpha;
+
+      // Flashes de alerta nos nós neurais e partículas orbitais no modo Erro
+      if (state.mode === 'error') {
+        const warnFlash = 0.55 + 0.45 * Math.abs(Math.sin(elapsed * 12.0));
+        nodesMat.opacity = warnFlash;
+        haloMat.opacity = 0.28 + 0.38 * warnFlash;
+      } else {
+        nodesMat.opacity = THREE.MathUtils.lerp(nodesMat.opacity, 0.9, lerpAmt);
+        haloMat.opacity = THREE.MathUtils.lerp(haloMat.opacity, 0.44, lerpAmt);
+      }
+
+      haloPoints.rotation.y -= dt * 0.05 * smooth.speed;
+
+      // Campo de pontos: segue a voz só quando o Jarvis está falando
+      const voiceTarget = state.mode === 'speaking' ? Math.min(1, state.audioLevel * 1.6) : 0;
+      fieldVoice = THREE.MathUtils.lerp(fieldVoice, voiceTarget, voiceTarget > fieldVoice ? 0.35 : 0.06);
+      fieldUniforms.uVoice.value = fieldVoice;
+      fieldUniforms.uTime.value += dt;
+      starField.rotation.y += dt * (0.012 + fieldVoice * 0.05);
+      starField.rotation.x = Math.sin(elapsed * 0.05) * 0.08;
+
+      // Bloom controlado pelo slider + leve resposta ao áudio
+      bloomPass.strength = state.bloomBase + state.audioLevel * 0.12;
+
+      // Atualizar HUD 2D
+      drawMiniNeural(elapsed);
+      drawMiniRadar(elapsed);
+      drawHudAudioSpectrum(elapsed);
+
+      controls.update();
+      composer.render();
+    }
+
+    window.onload = () => {
+      animate();
+    };
+
+    /**
+     * =========================================================================
+     * 12. PONTE COM O JARVIS (nexus_bridge /state)
+     * =========================================================================
+     */
+    const ORB_TO_MODE = { idle: 'idle', listening: 'listening', processing: 'thinking', speaking: 'speaking',
+                          working: 'executing', complete: 'testing', error: 'error' };
+    const chip = document.getElementById('chip');
+    const userEl = document.getElementById('user');
+    const replyEl = document.getElementById('reply');
+    let lastOrb = null, replyText = null, words = [], clearTimer = null, userShown = null;
+
+    function updateFades(top = replyEl.scrollTop) {
+      replyEl.classList.toggle('scrolled', top > 0);
+      replyEl.classList.toggle('more', top + replyEl.clientHeight < replyEl.scrollHeight - 2);
+    }
+
+    function setReply(text) {
+      if (text === replyText) return;
+      replyText = text;
+      if (!text) {
+        replyEl.classList.remove('on');
+        clearTimeout(clearTimer);
+        clearTimer = setTimeout(() => { if (!replyText) { replyEl.textContent = ''; words = []; } }, 300);
+        return;
+      }
+      clearTimeout(clearTimer);
+      replyEl.textContent = '';
+      words = [];
+      replyEl.scrollTop = 0;
+      replyEl.classList.toggle('long', text.length > 140);
+      requestAnimationFrame(() => replyEl.classList.add('on'));
+      for (const w of text.split(' ')) {
+        const span = document.createElement('span');
+        span.className = 'w';
+        span.textContent = w + ' ';
+        replyEl.appendChild(span);
+        words.push(span);
+      }
+      updateFades(0);
+    }
+
+    function followWord(w) {
+      if (!w || replyEl.scrollHeight <= replyEl.clientHeight) return;
+      const lineH = parseFloat(getComputedStyle(replyEl).lineHeight) || 20;
+      const fullLines = Math.max(1, Math.floor(replyEl.clientHeight / lineH));
+      const wordLine = Math.round((w.offsetTop - replyEl.offsetTop) / lineH);
+      const target = Math.max(0, (wordLine - Math.max(1, fullLines - 2)) * lineH);
+      if (target > replyEl.scrollTop) replyEl.scrollTop = target;
+      updateFades(target);
+    }
+
+    function highlight(progress) {
+      if (progress == null) { for (const w of words) w.classList.remove('on'); return; }
+      const cut = Math.round(progress * words.length);
+      words.forEach((w, i) => w.classList.toggle('on', i < cut));
+      followWord(words[Math.max(0, cut - 1)]);
+    }
+
+    function showChip(task, label) {
+      if (!task) { chip.className = 'chip'; return; }
+      const names = { executing: 'executando', done: 'concluído', error: 'erro' };
+      chip.textContent = (label ? label + ' · ' : '') + names[task];
+      chip.className = 'chip on ' + (task === 'done' ? 'done' : task === 'error' ? 'error' : '');
+    }
+
+    let pollBusy = false;
+    async function pollJarvis() {
+      if (pollBusy) return; // a ponte às vezes demora; não empilhar pedidos
+      pollBusy = true;
+      try {
+        const res = await fetch('/state', { cache: 'no-store' });
+        const s = await res.json();
+        if (s.orb !== lastOrb) { window.JARVIS.setState(ORB_TO_MODE[s.orb] || 'idle'); lastOrb = s.orb; }
+        if (s.mic && s.mic.paused && s.orb === 'listening') lastOrb = null; // re-apply real state after unmute
+        window.JARVIS.setAudioLevel(s.orb === 'speaking' && s.level != null ? s.level : null);
+        const mic = s.mic || {};
+        const muted = !!mic.paused;
+        setMicButton(muted, mic.applied);
+        if (muted && (s.orb === 'listening' || s.orb === 'idle') && state.mode !== 'idle') window.JARVIS.setState('idle');
+        setStatus(s.task === 'error' ? 'STATUS: FALHA // ' + (s.task_label || 'TAREFA').toUpperCase()
+          : s.task === 'executing' && s.task_label ? 'STATUS: EXECUTANDO // ' + s.task_label.toUpperCase()
+          : muted ? 'STATUS: MICROFONE DESLIGADO // SEM ESCUTA' : null);
+        document.getElementById('hud-audio-src').textContent = muted ? 'MUDO' : s.orb === 'speaking' ? 'VOZ' : 'MIC';
+
+        const sub = s.subtitle || {};
+        const hint = !sub.user && !sub.reply && !muted
+          ? (s.orb === 'listening' ? 'ouvindo' : s.orb === 'processing' ? 'transcrevendo' : '') : '';
+        const shown = sub.user || (hint ? '#' + hint : '');
+        if (shown !== userShown) {
+          userShown = shown;
+          if (sub.user) userEl.textContent = sub.user;
+          else if (hint) userEl.innerHTML = hint + '<span class="dots"><i>.</i><i>.</i><i>.</i></span>';
+          else userEl.textContent = '';
+        }
+        userEl.classList.toggle('on', !!(sub.user || hint));
+        userEl.classList.toggle('hint', !sub.user && !!hint);
+        setReply(sub.reply || null);
+        highlight(s.orb === 'speaking' ? s.progress : null);
+        showChip(s.task, s.task_label);
+        document.querySelector('.subs').classList.toggle('active', !!(sub.user || sub.reply || hint || s.task));
+      } catch (e) {
+        window.__jarvisErr = String((e && e.stack) || e);
+        chip.textContent = 'sem conexão com o Jarvis';
+        chip.className = 'chip on error';
+        document.querySelector('.subs').classList.add('active');
+      } finally { pollBusy = false; }
+    }
+    function setStatus(text) {
+      if (text === state.customStatus) return;
+      state.customStatus = text;
+      document.getElementById('hud-status-text').textContent = text || STATE_CONFIGS[state.mode].label;
+    }
+
+    // Botão do microfone
+    const micBtn = document.getElementById('mic-toggle');
+    const micLabel = document.getElementById('mic-label');
+    let micWanted = null, micBusy = false;
+    function setMicButton(muted, applied) {
+      if (micWanted !== null && micWanted !== muted) return; // clique ainda chegando na ponte
+      micWanted = null;
+      const pending = applied == null ? muted : applied !== muted; // sem confirmação do Jarvis: só 'desligado' fica pendente
+      micBtn.classList.toggle('muted', muted);
+      micBtn.classList.toggle('pending', pending);
+      micLabel.textContent = pending ? (muted ? 'Desligando…' : 'Ligando…') : (muted ? 'Microfone desligado' : 'Microfone ligado');
+      micBtn.title = pending && applied == null ? 'Aguardando o Jarvis aplicar' : (muted ? 'Clique para ligar o microfone' : 'Clique para desligar o microfone');
+    }
+    micBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (micBusy) return;
+      micBusy = true;
+      const next = !micBtn.classList.contains('muted');
+      micWanted = next;
+      micBtn.classList.toggle('muted', next);
+      micBtn.classList.add('pending');
+      micLabel.textContent = next ? 'Desligando…' : 'Ligando…';
+      try {
+        await fetch('/mic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paused: next }) });
+      } catch (_) { micWanted = null; }
+      micBusy = false;
+    });
+
+    // Uso real do Mac (CPU e memória)
+    async function pollSystem() {
+      try {
+        const m = await (await fetch('/system', { cache: 'no-store' })).json();
+        state.customTflops = m.cpu;
+        document.getElementById('hud-mem').textContent = Math.round(m.mem);
+        document.getElementById('hud-mem-bar').style.width = Math.min(100, m.mem) + '%';
+        document.getElementById('hud-mem-detail').textContent =
+          String(m.mem_used_gb).replace('.', ',') + ' de ' + m.mem_total_gb + ' GB';
+      } catch (_) {}
+    }
+    state.customTflops = 0;
+    pollSystem();
+    setInterval(pollSystem, 1500);
+
+    // Logs ao vivo do Jarvis (lado direito)
+    const LOG_TAGS = { voice: 'VOZ', tts: 'FALA', memory: 'MEMÓRIA', planning: 'PLANO', state: 'ESTADO', jarvis: 'JARVIS',
+                       echo: 'ECO', llm: 'IA', audio: 'ÁUDIO', dictation: 'DITADO', diary_ipc: 'DIÁRIO' };
+    const logBox = document.getElementById('hud-log');
+    const logBadge = document.getElementById('hud-log-badge');
+    let logKey = '', logBusy = false;
+    async function pollLogs() {
+      if (logBusy) return;
+      logBusy = true;
+      try {
+        const d = await (await fetch('/logs', { cache: 'no-store' })).json();
+        const lines = (d.lines || []).slice(-12);
+        const age = d.mtime ? Date.now() / 1000 - d.mtime : null;
+        logBadge.textContent = age == null ? 'SEM LOG' : age < 20 ? '● AO VIVO' : 'PARADO HÁ ' + (age < 3600 ? Math.round(age / 60) + ' MIN' : Math.round(age / 3600) + ' H');
+        logBadge.style.color = age != null && age < 20 ? '#34d399' : '';
+        const key = JSON.stringify(lines);
+        if (key === logKey) return;
+        const prev = logKey ? JSON.parse(logKey) : [];
+        let shared = 0; // quantas linhas novas entraram desde a última leitura
+        for (let k = Math.min(prev.length, lines.length); k > 0; k--) {
+          if (JSON.stringify(prev.slice(-k)) === JSON.stringify(lines.slice(0, k))) { shared = k; break; }
+        }
+        logKey = key;
+        logBox.replaceChildren(...lines.map((l, i) => {
+          const row = document.createElement('div');
+          const tg = document.createElement('span');
+          tg.className = 'tg';
+          tg.textContent = LOG_TAGS[l.tag] || (l.tag ? l.tag.toUpperCase() : '•');
+          row.append(tg, document.createTextNode(l.text));
+          if (/fail|falhou|error|erro|exception|traceback/i.test(l.text)) row.classList.add('err');
+          else if (/⚠|warn|ignor|429/i.test(l.text)) row.classList.add('warn');
+          else if (/Heard:|📝|🗣/.test(l.text)) row.classList.add('heard');
+          if (prev.length && i >= shared) row.classList.add('fresh');
+          row.title = l.text;
+          return row;
+        }));
+      } catch (_) {
+        logBadge.textContent = 'SEM CONEXÃO';
+      } finally { logBusy = false; }
+    }
+    pollLogs();
+    setInterval(pollLogs, 1500);
+
+    // Painel de memória: o que ele lembrou, guardou, aprendeu ou esqueceu
+    const MEM_KINDS = { lembrou: ['LEMBROU', '#67e8f9'], guardou: ['GUARDOU', '#34d399'], aprendeu: ['APRENDEU', '#fbbf24'],
+                        sugeriu: ['A CONFIRMAR', '#fb923c'], esqueceu: ['ESQUECEU', '#f87171'] };
+    const memFeed = document.getElementById('hud-mem-feed');
+    const memBadge = document.getElementById('hud-mem-feed-badge');
+    let memKey = '';
+    async function pollMemory() {
+      try {
+        const d = await (await fetch('/memory', { cache: 'no-store' })).json();
+        const items = d.items || [];
+        const key = JSON.stringify(items);
+        if (key === memKey) return;
+        const isNew = memKey !== '';
+        memKey = key;
+        memBadge.textContent = items.length ? items.length + ' ITENS' : 'VAZIO';
+        if (!items.length) {
+          const empty = document.createElement('div');
+          empty.className = 'text-slate-500';
+          empty.textContent = 'Nada lembrado ou aprendido ainda.';
+          memFeed.replaceChildren(empty);
+          return;
+        }
+        memFeed.replaceChildren(...items.slice(0, 5).map((it, i) => {
+          const [label, color] = MEM_KINDS[it.kind] || [String(it.kind || '').toUpperCase(), '#94a3b8'];
+          const row = document.createElement('div');
+          const tg = document.createElement('span');
+          tg.textContent = label + ' ';
+          tg.style.color = color;
+          tg.style.fontWeight = '600';
+          row.append(tg, document.createTextNode(it.text || ''));
+          row.title = it.text || '';
+          row.style.display = '-webkit-box';
+          row.style.webkitLineClamp = '2';
+          row.style.webkitBoxOrient = 'vertical';
+          row.style.overflow = 'hidden';
+          if (isNew && i === 0) row.classList.add('fresh');
+          return row;
+        }));
+      } catch (_) {
+        memBadge.textContent = 'SEM CONEXÃO';
+      }
+    }
+    pollMemory();
+    setInterval(pollMemory, 2000);
+
+    pollJarvis();
+    setInterval(pollJarvis, 100);
+  </script>
+</body>
+</html>

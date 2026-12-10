@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#03090f">
+  <meta name="description" content="Uma presença feita de luz. Explore nove estados animados de uma inteligência artificial.">
+  <title>Nexus — Estados da inteligência</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='13' fill='none' stroke='%2300aaff' stroke-width='2'/%3E%3Cellipse cx='20' cy='20' rx='18' ry='6' fill='none' stroke='%2300aaff' transform='rotate(-35 20 20)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <header class="header">
+    <a class="brand" href="#" aria-label="Nexus — início"><svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="10"/><ellipse cx="18" cy="18" rx="17" ry="6" transform="rotate(-35 18 18)"/><circle cx="26" cy="10" r="2" fill="currentColor" stroke="none"/></svg><span>NEXUS<span class="brand-dot">.</span></span><small>INTELLIGENCE IN MOTION</small></a>
+    <div class="header-right"><span class="live-indicator"><i></i> SISTEMA VISUAL ATIVO</span><button id="pause" class="icon-button" aria-label="Pausar animações" title="Pausar animações"><svg viewBox="0 0 20 20"><path d="M7 5v10M13 5v10"/></svg></button></div>
+  </header>
+  <main>
+    <div class="intro"><div><p class="eyebrow">UMA PRESENÇA. NOVE ESTADOS.</p><h1>A inteligência ganha <em>forma.</em></h1><p class="lede">Partículas que ouvem, pensam e respondem. Explore cada estado.</p></div><nav class="view-switch" aria-label="Visualização"><button id="gallery-tab" class="active" aria-pressed="true"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="4" height="4"/><rect x="10" y="2" width="4" height="4"/><rect x="2" y="10" width="4" height="4"/><rect x="10" y="10" width="4" height="4"/></svg>Visão geral</button><button id="focus-tab" aria-pressed="false"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1"/></svg>Explorar</button></nav></div>
+    <section id="gallery" aria-label="Nove estados da inteligência artificial">
+      <div class="section-label"><span>ESTADOS DE CONVERSA</span><span>01 — 04</span></div>
+      <div class="primary-grid" id="primary-grid"></div>
+      <div class="section-label secondary-label"><span>ESTADOS DO SISTEMA</span><span>05 — 09</span></div>
+      <div class="secondary-grid" id="secondary-grid"></div>
+      <div class="gallery-hint"><span class="crosshair">⌖</span> Selecione uma esfera para explorar <span class="hint-line"></span><span>RENDERIZAÇÃO EM TEMPO REAL</span></div>
+    </section>
+    <section id="focus" class="hidden" aria-label="Explorar animação">
+      <div class="focus-stage">
+        <div class="stage-top"><span id="stage-tag" class="eyebrow">01 / EM REPOUSO</span><button id="fullscreen" class="icon-button" aria-label="Tela cheia" title="Tela cheia"><svg viewBox="0 0 20 20"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg></button></div>
+        <div class="focus-orb orb-host"><canvas id="focus-canvas" aria-label="Esfera de partículas animadas"></canvas><svg class="completion" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="43"/><path d="m39 60 15 15 29-32"/></svg></div>
+        <div class="stage-bottom"><span class="small-dot"></span><span id="stage-status">Pronta para o próximo pensamento</span><span id="energy-label">SINAL SIMULADO</span></div>
+      </div>
+      <aside class="control-panel">
+        <p class="eyebrow">EXPLORE O COMPORTAMENTO</p><h2 id="state-title">Em repouso</h2><p id="state-description" class="state-description"></p>
+        <div class="state-buttons" id="state-buttons" aria-label="Selecionar estado"></div>
+        <div class="adjustments"><div class="range-label"><label for="intensity">Intensidade</label><output id="intensity-value">70%</output></div><input id="intensity" type="range" min="0" max="100" value="70"><div class="range-label"><label for="speed">Velocidade</label><output id="speed-value">1.0×</output></div><input id="speed" type="range" min="20" max="200" value="100"></div>
+        <button id="mic" class="action-button"><svg viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9a6 6 0 0 0 12 0M10 15v3M7 18h6"/></svg><span>Testar com microfone</span></button><p id="mic-note" class="control-note" role="status">O áudio é analisado apenas neste dispositivo.</p>
+        <button id="demo" class="text-button"><span class="play-icon">▷</span><span>Reproduzir sequência de estados</span><span>↗</span></button>
+      </aside>
+    </section>
+  </main>
+  <footer><span>NEXUS <span class="footer-separator">/</span> EXPERIMENTO VISUAL 01</span><span><i></i> PARTÍCULAS, LUZ & PRESENÇA</span><button id="reference-button" class="footer-button">Sobre esta experiência <span>↗</span></button></footer>
+  <dialog id="about"><button id="close-about" class="dialog-close" aria-label="Fechar">×</button><p class="eyebrow">FEITA PARA A SUA IA</p><h2>Uma presença em cada estado.</h2><p>Uma recriação animada da sua referência: nove esferas de partículas, com movimento, luz e reflexos gerados em tempo real.</p><p>Na visão geral, os sinais de voz são simulados. Em Explorar, ative o microfone para ver a esfera reagir à sua voz. O áudio permanece no seu dispositivo.</p><p>Esta é a camada visual, pronta para receber os estados e o áudio da sua IA. Os movimentos foram interpretados a partir da imagem estática.</p></dialog>
+  <div id="toast" role="status"></div>
+  <script src="orb.js"></script><script src="app.js"></script>
+</body>
+</html>

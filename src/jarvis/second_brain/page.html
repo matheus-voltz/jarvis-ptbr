@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · Segundo cérebro</title>
+<style>
+  :root { --bg:#060b12; --card:#0d1722; --line:#1d3144; --text:#d8ecf7; --dim:#7f9bb0; --accent:#35d0ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { margin:0 0 2px; font-size:24px; color:var(--accent); }
+  p.sub { margin:0 0 20px; color:var(--dim); }
+  input, select, textarea, button { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 11px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .grow { flex:1; min-width:200px; }
+  .chips button[aria-pressed="true"] { background:var(--accent); color:#001018; border-color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+  .card.old { opacity:.55; }
+  .card.suggested { border-color:#d9a441; }
+  .meta { color:var(--dim); font-size:12px; margin-top:5px; display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .meta button { font-size:12px; padding:3px 9px; }
+  #msg { color:var(--accent); min-height:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Segundo cérebro</h1>
+  <p class="sub">Tudo o que o Jarvis sabe sobre você. Fica salvo neste Mac.</p>
+
+  <form id="add" class="row">
+    <input id="content" class="grow" placeholder="Ensine algo novo, ex.: Quero morar fora em 2028" required>
+    <select id="category"></select>
+    <select id="importance">
+      <option value="normal">Normal</option>
+      <option value="high">Importante</option>
+      <option value="temporary">Temporário</option>
+    </select>
+    <button>Guardar</button>
+  </form>
+  <div id="msg" role="status"></div>
+
+  <div class="row">
+    <input id="search" class="grow" placeholder="Procurar">
+    <label><input type="checkbox" id="history"> Mostrar antigas</label>
+    <button id="backup" type="button">Fazer backup</button>
+  </div>
+  <div id="chips" class="row chips"></div>
+  <div id="list"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const STATUS = { current: 'Atual', historical: 'Histórica', outdated: 'Desatualizada', suggested: 'Sugestão: confirme' };
+const CONF = { confirmed: 'confirmada por você', stated: 'ouvida em conversa', imported: 'importada' };
+let data = { categories: {}, memories: [] };
+let selected = '';
+
+async function post(path, body) {
+  const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Brain': '1' }, body: JSON.stringify(body || {}) });
+  const json = await response.json();
+  if (!response.ok) throw json;
+  return json;
+}
+
+async function load() {
+  data = await (await fetch('/api/memories')).json();
+  if (!$('category').options.length) {
+    for (const [key, label] of Object.entries(data.categories)) $('category').add(new Option(label, key));
+  }
+  render();
+}
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function action(label, run) {
+  const button = el('button', label);
+  button.type = 'button';
+  button.onclick = async () => {
+    try { await run(); await load(); }
+    catch { $('msg').textContent = 'Não consegui fazer isso.'; }
+  };
+  return button;
+}
+
+function render() {
+  const visible = data.memories.filter(m => $('history').checked || m.status === 'current' || m.status === 'suggested');
+  const chips = $('chips');
+  chips.replaceChildren();
+  for (const [key, label] of [['', 'Tudo'], ...Object.entries(data.categories)]) {
+    const count = visible.filter(m => !key || m.category === key).length;
+    const chip = el('button', `${label} (${count})`);
+    chip.setAttribute('aria-pressed', String(selected === key));
+    chip.onclick = () => { selected = key; render(); };
+    chips.append(chip);
+  }
+  const term = $('search').value.toLowerCase();
+  const list = $('list');
+  list.replaceChildren();
+  const shown = visible.filter(m => (!selected || m.category === selected) && m.content.toLowerCase().includes(term));
+  if (!shown.length) list.append(el('p', 'Nada aqui ainda.', 'sub'));
+  for (const m of shown) {
+    const card = el('div', '', 'card' + (m.status === 'suggested' ? ' suggested' : m.status !== 'current' ? ' old' : ''));
+    card.append(el('div', m.content));
+    const meta = el('div', '', 'meta');
+    meta.append(el('span', data.categories[m.category]), el('span', STATUS[m.status]), el('span', CONF[m.confidence]),
+      el('span', `origem: ${m.source}`), el('span', `criada ${day(m.created_at)} · atualizada ${day(m.updated_at)}`));
+    if (m.status === 'suggested') meta.append(action('Confirmar', () => post('/api/confirm', { id: m.id })));
+    meta.append(action('Corrigir', async () => {
+      const text = prompt('Corrigir:', m.content);
+      if (text && text !== m.content) await post('/api/edit', { id: m.id, content: text });
+    }));
+    meta.append(action('Apagar', async () => {
+      if (confirm(`Apagar de vez?\n\n${m.content}`)) await post('/api/delete', { id: m.id });
+    }));
+    card.append(meta);
+    list.append(card);
+  }
+}
+
+const day = iso => iso.slice(0, 10).split('-').reverse().join('/');
+
+$('add').onsubmit = async event => {
+  event.preventDefault();
+  try {
+    const result = await post('/api/add', { content: $('content').value, category: $('category').value, importance: $('importance').value });
+    $('msg').textContent = result.outcome === 'duplicate' ? 'Isso eu já sabia.' : 'Guardado.';
+    $('content').value = '';
+    await load();
+  } catch (error) {
+    $('msg').textContent = error.outcome === 'secret' ? 'Isso parece uma senha ou dado secreto, não guardei.' : 'Não consegui guardar.';
+  }
+};
+$('backup').onclick = async () => { const r = await post('/api/backup'); $('msg').textContent = 'Backup salvo em ' + r.file; };
+$('search').oninput = render;
+$('history').onchange = render;
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.jarvis.eventkit</string>
+<key>CFBundleName</key><string>Jarvis Agenda</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Jarvis lê e cria eventos da sua agenda.</string>
+<key>NSCalendarsUsageDescription</key><string>Jarvis lê e cria eventos da sua agenda.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>Jarvis lê e cria lembretes.</string>
+<key>NSRemindersUsageDescription</key><string>Jarvis lê e cria lembretes.</string>
+</dict></plist>

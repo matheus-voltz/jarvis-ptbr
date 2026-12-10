@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><body><pre id="out"></pre>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+<script type="module">
+import { JarvisOrb } from './src/orb.js';
+import { STATES } from './src/states.js';
+const el = document.createElement('div'); el.style.width='300px'; el.style.height='300px'; document.body.appendChild(el);
+const orb = new JarvisOrb(el);
+orb.setLook(STATES.thinking);
+for (let i=0;i<60;i++) orb.update(1/30, 0);
+const r = (c)=>[c.r,c.g,c.b].map(x=>+x.toFixed(3));
+document.getElementById('out').textContent = JSON.stringify({
+  look_color: r(orb.look.color), cur_color: r(orb.current.color),
+  uColor: r(orb.uniforms.uColor.value), uAccent: r(orb.uniforms.uAccent.value),
+  spin: orb.current.spin, glow: orb.current.glow, instab: orb.current.instab, success: orb.current.success,
+});
+</script></body></html>

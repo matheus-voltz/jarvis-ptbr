@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Nexus orb - teste</title>
+<style>
+  html, body { margin: 0; background: #05080d; color: #cfd8ea; font: 13px -apple-system, system-ui, sans-serif; }
+  .stage { width: 420px; height: 420px; margin: 20px auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 460px; margin: 0 auto; }
+  button { background: #142033; color: #cfd8ea; border: 1px solid #2c3a55; border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+  button.on { border-color: #5fa8ff; color: #fff; }
+  label { display: block; text-align: center; margin: 10px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <nexus-orb id="orb" state="idle"></nexus-orb>
+</div>
+<div class="bar" id="states"></div>
+<label>Amplitude do áudio <input id="level" type="range" min="0" max="100" value="0"></label>
+
+<script src="orb.js"></script>
+<script src="nexus-element.js"></script>
+<script>
+  const orb = document.querySelector('#orb');
+  const STATES = ['idle','listening','processing','speaking','silent','warning','error','working','complete'];
+  const bar = document.getElementById('states');
+  for (const s of STATES) {
+    const b = document.createElement('button');
+    b.textContent = s;
+    b.onclick = () => { orb.state = s; for (const x of bar.children) x.classList.toggle('on', x === b); };
+    bar.appendChild(b);
+  }
+  const level = document.getElementById('level');
+  level.oninput = () => { orb.audioLevel = level.value / 100; };
+  const q = new URLSearchParams(location.search).get('state');
+  if (q) orb.state = q;
+  window.orb = orb;
+</script>
+</body>
+</html>

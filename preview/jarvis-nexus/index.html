@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis</title>
+<style>
+  html { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { margin: 0; height: 100%; overflow: hidden; box-sizing: border-box;
+         font-family: -apple-system, system-ui, sans-serif;
+         background: radial-gradient(circle at 50% 38%, #0d2236 0%, #060b12 70%);
+         border: 1px solid rgba(90, 200, 255, .25); border-radius: 28px; }
+  .orb { height: 272px; width: 100%; overflow: hidden; }
+  nexus-orb { display: block; width: 100%; height: 100%; }
+  .subs { position: absolute; left: 0; right: 0; top: 268px; bottom: 0; padding: 0 18px; box-sizing: border-box;
+          display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .chip { font-size: 11px; letter-spacing: .04em; color: #bfefff; padding: 3px 10px; border-radius: 999px;
+          background: rgba(10, 30, 50, .55); border: 1px solid rgba(90, 200, 255, .35); opacity: 0; transition: opacity .3s; }
+  .chip.on { opacity: 1; }
+  .chip.error { color: #ffd2c4; border-color: rgba(255, 110, 80, .5); }
+  .chip.done { color: #c8fff2; border-color: rgba(90, 255, 210, .45); }
+  .user { font-size: 12.5px; line-height: 1.3; color: #a9c8e4; opacity: 0; transition: opacity .4s; text-shadow: 0 1px 3px #000; }
+  .user.on { opacity: 1; }
+  .user.hint { color: #7fd8ff; font-style: italic; letter-spacing: .02em; }
+  .user .dots i { font-style: normal; animation: blink 1.2s infinite; opacity: .2; }
+  .user .dots i:nth-child(2) { animation-delay: .2s; }
+  .user .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  /* Reply box: keeps the spoken word in view and fades older lines at the top. */
+  .reply { width: 100%; flex: 1 1 0; min-height: 22px; margin-bottom: 12px; box-sizing: border-box;
+           overflow-y: auto; scrollbar-width: none; scroll-behavior: smooth; overflow-wrap: anywhere;
+           font-size: 15px; line-height: 1.4; color: #8fb0cc; text-shadow: 0 1px 4px #000;
+           opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
+  .reply::-webkit-scrollbar { display: none; }
+  .reply.on { opacity: 1; transform: none; }
+  .reply.long { font-size: 13px; line-height: 1.35; }
+  /* Fades: older lines at the top, the half-visible next line at the bottom. */
+  .reply.scrolled { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px); mask-image: linear-gradient(to bottom, transparent 0, #000 12px); }
+  .reply.more { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 18px); mask-image: linear-gradient(to top, transparent 0, #000 18px); }
+  .reply.scrolled.more { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); }
+  .reply .w { transition: color .12s, text-shadow .12s; }
+  .reply .w.on { color: #ffffff; text-shadow: 0 0 8px rgba(80, 200, 255, .8); }
+</style>
+</head>
+<body>
+<div class="orb">
+  <nexus-orb id="orb" state="idle"></nexus-orb>
+</div>
+<div class="subs">
+  <div class="chip" id="chip"></div>
+  <div class="user" id="user"></div>
+  <div class="reply" id="reply"></div>
+</div>
+
+<script src="orb.js"></script>
+<script src="nexus-element.js"></script>
+<script>
+  const orb = document.querySelector('#orb');
+  const chip = document.getElementById('chip');
+  const userEl = document.getElementById('user');
+  const replyEl = document.getElementById('reply');
+  let last = null;
+  let replyText = null;
+  let words = [];
+  let clearTimer = null;
+  let userShown = null;
+
+  function setReply(text) {
+    if (text === replyText) return;
+    replyText = text;
+    if (!text) {
+      // Fade out first, then clear, so the text does not vanish abruptly.
+      replyEl.classList.remove('on');
+      clearTimeout(clearTimer);
+      clearTimer = setTimeout(() => { if (!replyText) { replyEl.textContent = ''; words = []; } }, 300);
+      return;
+    }
+    clearTimeout(clearTimer);
+    replyEl.textContent = '';
+    words = [];
+    replyEl.scrollTop = 0;
+    replyEl.classList.toggle('long', text.length > 160);
+    replyEl.classList.remove('scrolled');
+    requestAnimationFrame(() => replyEl.classList.add('on'));
+    for (const w of text.split(' ')) {
+      const span = document.createElement('span');
+      span.className = 'w';
+      span.textContent = w + ' ';
+      replyEl.appendChild(span);
+      words.push(span);
+    }
+    updateFades(0);
+  }
+
+  function highlight(progress) {
+    if (progress == null) {
+      for (const w of words) w.classList.remove('on');
+      return;
+    }
+    const cut = Math.round(progress * words.length);
+    words.forEach((w, i) => w.classList.toggle('on', i < cut));
+    followWord(words[Math.max(0, cut - 1)]);
+  }
+
+  // Keep the current word on the last visible lines of the reply box.
+  function followWord(w) {
+    if (!w || replyEl.scrollHeight <= replyEl.clientHeight) return;
+    // Scroll in whole lines so no line is cut in half; the spoken word sits on the
+    // second-to-last full line, leaving the next words visible below it.
+    const lineH = parseFloat(getComputedStyle(replyEl).lineHeight) || 20;
+    const fullLines = Math.max(1, Math.floor(replyEl.clientHeight / lineH));
+    const wordLine = Math.round((w.offsetTop - replyEl.offsetTop) / lineH);
+    const target = Math.max(0, (wordLine - Math.max(1, fullLines - 2)) * lineH);
+    if (target > replyEl.scrollTop) replyEl.scrollTop = target;
+    updateFades(target);
+  }
+
+  function updateFades(top = replyEl.scrollTop) {
+    replyEl.classList.toggle('scrolled', top > 0);
+    replyEl.classList.toggle('more', top + replyEl.clientHeight < replyEl.scrollHeight - 2);
+  }
+
+  function showChip(task, label) {
+    if (!task) { chip.className = 'chip'; return; }
+    const names = { executing: 'executando', done: 'concluído', error: 'erro' };
+    chip.textContent = (label ? label + ' · ' : '') + names[task];
+    chip.className = 'chip on ' + (task === 'done' ? 'done' : task === 'error' ? 'error' : '');
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch('/state', { cache: 'no-store' });
+      const s = await res.json();
+      if (s.orb !== last) { orb.state = s.orb; last = s.orb; }
+      // While the voice plays, the orb follows its real amplitude; otherwise it uses its own simulation.
+      orb.audioLevel = s.orb === 'speaking' && s.level !== null ? s.level : null;
+
+      const sub = s.subtitle || {};
+      // Instant feedback while the speech is still being captured or transcribed.
+      const hint = !sub.user && !sub.reply
+        ? (s.orb === 'listening' ? 'ouvindo' : s.orb === 'processing' ? 'transcrevendo' : '')
+        : '';
+      const shown = sub.user || (hint ? '#' + hint : '');
+      if (shown !== userShown) {  // only touch the DOM on change, so the dots keep animating
+        userShown = shown;
+        if (sub.user) userEl.textContent = sub.user;
+        else if (hint) userEl.innerHTML = hint + '<span class="dots"><i>.</i><i>.</i><i>.</i></span>';
+        else userEl.textContent = '';
+      }
+      userEl.classList.toggle('on', !!(sub.user || hint));
+      userEl.classList.toggle('hint', !sub.user && !!hint);
+      setReply(sub.reply || null);
+      highlight(s.orb === 'speaking' ? s.progress : null);
+      showChip(s.task, s.task_label);
+    } catch (_) {
+      chip.textContent = 'sem conexão com o Jarvis';
+      chip.className = 'chip on error';
+    }
+  }
+  poll();
+  setInterval(poll, 100);
+</script>
+</body>
+</html>
