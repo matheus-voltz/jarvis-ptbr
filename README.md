@@ -94,12 +94,10 @@ Na primeira vez, o Mac vai pedir algumas permissões. Aceite as que você for us
 
 Depois de mudar, reinicie: `./parar.sh` e `./iniciar.sh`.
 
-```mermaid
-flowchart LR
-  A[instalar.sh] --> B[configurar.sh]
-  B --> C[iniciar.sh]
-  C --> D["Diga: Jarvis"]
-  B -. "--ver" .-> E[Ver configuração]
+```text
+instalar.sh  ──▶  configurar.sh  ──▶  iniciar.sh  ──▶  diga "Jarvis"
+                       │
+                       └── configurar.sh --ver  ──▶  ver a configuração
 ```
 
 **Onde fica cada coisa** (tudo dentro de `~/.config/jarvis/`, fora do projeto):
