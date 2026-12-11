@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Optional, TYPE_CHECKING
 import json
 import os
+import re
 import subprocess
 from hashlib import sha256
 from pathlib import Path
@@ -31,6 +32,14 @@ from ..llm import (
     Tier,
     ToolsNotSupportedError,
 )
+
+
+_ECHOED_CONTEXT_RE = re.compile(r"\s*\[\s*context\s*:[^\]]*(?:\]|$)", re.IGNORECASE)
+
+
+def _strip_echoed_context(text: str) -> str:
+    """Remove the internal [Context: ...] line when a model copies it into its reply."""
+    return _ECHOED_CONTEXT_RE.sub("", text or "").strip()
 
 
 def chat_with_messages(cfg, messages, *, timeout_sec=30.0, extra_options=None,
@@ -3086,6 +3095,7 @@ def run_reply_engine(db: "Database", cfg, tts: Optional[Any],
         return reply
 
     # Step 10: Output and memory update
+    reply = _strip_echoed_context(reply)
     safe_reply = reply.strip()
     if not safe_reply:
         safe_reply = "Desculpa, tive um problema e não consegui responder. Pode repetir?"

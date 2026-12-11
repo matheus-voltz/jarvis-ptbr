@@ -209,7 +209,7 @@ def wizard() -> int:
             "llm_provider": "openai_compatible",
             "llm_base_url": OPENROUTER_URL,
             "llm_api_key": key,
-            "llm_chat_model": cfg.get("llm_chat_model") if cfg.get("llm_base_url") == OPENROUTER_URL and cfg.get("llm_chat_model") else "google/gemma-3-27b-it:free",
+            "llm_chat_model": cfg.get("llm_chat_model") if cfg.get("llm_base_url") == OPENROUTER_URL and cfg.get("llm_chat_model") else "meta/muse-ember-1.1:free",
             "fast_model": cfg.get("fast_model") or "gemma4:e4b",
         })
         env["OPENROUTER_API_KEY"] = key

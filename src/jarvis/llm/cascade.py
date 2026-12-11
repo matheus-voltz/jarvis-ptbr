@@ -5,8 +5,8 @@ servers keep the single-request path.
 
 Order, stopped at the first usable reply:
 1. OpenRouter ``models`` array of free models (one request).
-2. Google's OpenAI-compatible endpoint (``gemini-2.5-flash``, then
-   ``gemini-2.5-flash-lite`` if that model is missing).
+2. Google's OpenAI-compatible endpoint (``gemini-3.5-flash``, then
+   ``gemini-flash-lite-latest`` if that model is missing).
 3. ``deepseek/deepseek-chat`` on OpenRouter (paid, same OpenRouter key).
 
 A daily free-tier quota, or three free-tier failures in a row, puts step 1
@@ -32,12 +32,12 @@ from .errors import is_timeout_error
 from .streaming import check_stream_deadline, iter_stream_lines
 
 FREE_MODELS: List[str] = [
-    "google/gemma-3-27b-it:free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "qwen/qwen3-32b:free",
+    "google/gemma-4-31b-it:free",
+    "meta/muse-ember-1.1:free",
+    "nvidia/nemotron-3.5-super-vl:free",
 ]
 GOOGLE_CHAT_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-GOOGLE_MODELS: List[str] = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+GOOGLE_MODELS: List[str] = ["gemini-3.5-flash", "gemini-flash-lite-latest"]
 DEEPSEEK_MODEL = "deepseek/deepseek-chat"
 
 # Statuses that mean "this provider cannot answer", so the next one should run.
