@@ -31,7 +31,9 @@ def pytest_sessionstart(session):
     for backend, names in operations.items():
         try:
             module = importlib.import_module(backend)
-        except (ImportError, OSError):
+        except Exception:
+          # A backend that cannot load (e.g. PortAudio without an audio
+          # server on headless Linux CI) has nothing to block.
             continue
         for name in names:
             target = module
