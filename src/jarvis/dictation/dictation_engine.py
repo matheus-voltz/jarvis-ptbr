@@ -26,12 +26,13 @@ from ..utils.audio_capture import mono_capture, open_input_stream, resolve_input
 from .history import DictationHistory, HistoryUpdateError
 
 # Optional imports — graceful degradation when dependencies are missing.
-# sounddevice raises OSError (not ImportError) when the PortAudio shared
-# library itself is missing, so both must be treated as "no audio".
+# sounddevice raises OSError when the PortAudio shared library itself is
+# missing and PortAudioError when the library loads but no audio server
+# answers (headless Linux CI), so any failure here means "no audio".
 try:
     import sounddevice as sd
     import numpy as np
-except (ImportError, OSError) as _audio_import_error:
+except Exception as _audio_import_error:
     sd = None
     np = None
     debug_log(f"audio backend unavailable, dictation disabled: {_audio_import_error!r}", "dictation")

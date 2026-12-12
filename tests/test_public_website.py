@@ -11,6 +11,8 @@ import yaml
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures('no_network')]
 ROOT = Path(__file__).resolve().parents[1]
+if not (ROOT / 'website/site.json').exists():
+    pytest.skip('website/ não está no repositório', allow_module_level=True)
 ROUTES = tuple(page['route'] for page in json.loads((ROOT / 'website/site.json').read_text())['pages'])
 
 
