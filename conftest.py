@@ -58,7 +58,26 @@ def pytest_sessionfinish(session, exitstatus):
         reporter.write_line(message)
     else:
         sys.stderr.write(message + "\n")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for attempt in sorted(_audio_attempts):
+            print(f"::error title=Physical audio access rejected::{attempt}")
     if session.exitstatus == pytest.ExitCode.OK:
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    """Surface failures as GitHub Actions annotations (readable without logs)."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+
+    def esc(text):
+        return str(text).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    for kind in ("failed", "error"):
+        for report in terminalreporter.stats.get(kind, []):
+            detail = ""
+            if getattr(report, "longrepr", None) is not None:
+                detail = str(report.longrepr)[-1200:]
+            print(f"::error title={esc(report.nodeid)}::{esc(detail)}")
 
 
