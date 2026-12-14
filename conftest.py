@@ -18,10 +18,55 @@ def _reject_audio_operation(operation):
     return blocked
 
 
+def _install_fake_sounddevice_if_unavailable():
+    """Headless CI may lack PortAudio, leaving product modules with sd=None.
+
+    Tests exercise capture logic through owned fakes patched onto the
+    sounddevice module, so provide an inert stand-in when the real backend
+    cannot load. Physical operations on it are blocked below like the real
+    ones. Subprocess tests for missing PortAudio run fresh interpreters and
+    are unaffected.
+    """
+    try:
+        importlib.import_module("sounddevice")
+        return
+    except Exception:
+        pass
+    import types
+
+    fake = types.ModuleType("sounddevice")
+
+    class PortAudioError(Exception):
+        pass
+
+    class CallbackStop(Exception):
+        pass
+
+    class CallbackAbort(Exception):
+        pass
+
+    def _unavailable(*args, **kwargs):
+        raise PortAudioError("PortAudio library not found (fake backend)")
+
+    for name in ("play", "rec", "playrec", "InputStream", "OutputStream",
+                 "RawInputStream", "RawOutputStream", "Stream", "RawStream",
+                 "check_input_settings", "check_output_settings"):
+        setattr(fake, name, _unavailable)
+    fake.query_devices = lambda *args, **kwargs: []
+    fake.query_hostapis = lambda *args, **kwargs: []
+    fake.default = types.SimpleNamespace(device=(None, None), samplerate=None,
+                                         channels=None, dtype=None, latency=None)
+    fake.PortAudioError = PortAudioError
+    fake.CallbackStop = CallbackStop
+    fake.CallbackAbort = CallbackAbort
+    sys.modules["sounddevice"] = fake
+
+
 def pytest_sessionstart(session):
     """Keep native audio entry points blocked for the test process lifetime."""
     _audio_attempts.clear()
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    _install_fake_sounddevice_if_unavailable()
     operations = {
         "sounddevice": ("play", "rec", "playrec", "InputStream", "OutputStream",
                         "RawInputStream", "RawOutputStream", "Stream", "RawStream"),

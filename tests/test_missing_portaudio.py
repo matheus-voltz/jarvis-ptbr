@@ -59,6 +59,21 @@ def _run(module: str, dep: str, error: str, attr: str, extra: str = "") -> subpr
     )
 
 
+def _require_real_portaudio() -> None:
+    """Skip when this environment has no loadable PortAudio (headless CI).
+
+    Some scenarios assert capture stays enabled while another optional
+    dependency is broken; that premise needs a real sounddevice import in a
+    fresh interpreter, which conftest's inert stand-in cannot provide.
+    """
+    probe = subprocess.run(
+        [sys.executable, "-c", "import sounddevice"],
+        capture_output=True, text=True, timeout=60,
+    )
+    if probe.returncode != 0:
+        pytest.skip("PortAudio/sounddevice not loadable in this environment")
+
+
 def _assert_ok(result: subprocess.CompletedProcess) -> None:
     assert result.returncode == 0, f"stdout: {result.stdout}\nstderr: {result.stderr}"
     assert "OK" in result.stdout
@@ -145,6 +160,7 @@ assert replies == ['Typed reply: hello Jarvis'], replies
 ])
 def test_listener_uses_energy_detection_when_optional_vad_cannot_import(error):
     """Unavailable optional VAD preserves capture and rejects silent frames."""
+    _require_real_portaudio()
     extra = r'''
 from collections import deque
 from types import SimpleNamespace
@@ -168,6 +184,7 @@ assert m.sd is not None, 'Optional VAD failure disabled microphone capture'
 @pytest.mark.unit
 def test_listener_without_numpy_reports_unavailable_processing():
     """Capture cannot run without its required array-processing dependency."""
+    _require_real_portaudio()
     extra = r'''
 listener = m.VoiceListener.__new__(m.VoiceListener)
 listener._run()
