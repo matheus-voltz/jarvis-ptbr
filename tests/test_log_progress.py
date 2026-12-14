@@ -178,12 +178,8 @@ def test_native_hub_byte_progress_reaches_non_terminal_desktop(monkeypatch):
     from huggingface_hub.file_download import http_get
     from unittest.mock import Mock
     response = Mock(status_code=200, headers={"Content-Length": "1000000"})
-    response.iter_bytes.return_value = [b"x" * 1_000_000]
-    from contextlib import contextmanager
-    @contextmanager
-    def fake_stream(**kw):
-        yield response
-    monkeypatch.setattr("huggingface_hub.file_download.http_stream_backoff", fake_stream)
+    response.iter_content.return_value = [b"x" * 1_000_000]
+    monkeypatch.setattr("huggingface_hub.file_download._request_wrapper", lambda **kw: response)
     lines = []
     monkeypatch.setattr("sys.stderr", LogStream(lines.append))
     destination = io.BytesIO()
@@ -271,37 +267,18 @@ def test_native_xet_byte_progress_reaches_desktop(monkeypatch, tmp_path):
     from types import SimpleNamespace
     import sys
     connection = SimpleNamespace(endpoint='unused', access_token='<redacted>', expiration_unix_epoch=0)
-    monkeypatch.setattr('huggingface_hub.utils._xet.refresh_xet_connection_info', lambda **kw: connection)
-    from contextlib import contextmanager
-    class FakeGroup:
-        def __init__(self, progress_callback):
-            self.progress_callback = progress_callback
-        def __enter__(self):
-            return self
-        def __exit__(self, *exc):
-            return False
-        def start_download_file(self, info, path):
-            for done in (250_000, 1_000_000):
-                self.progress_callback(SimpleNamespace(
-                    total_bytes_completed=done,
-                    total_transfer_bytes_completed=done,
-                    total_transfer_bytes=1_000_000,
-                    total_bytes=1_000_000,
-                    total_transfer_bytes_completion_rate=1_000_000.0,
-                    total_bytes_completion_rate=1_000_000.0,
-                ))
-    class FakeSession:
-        def new_file_download_group(self, progress_callback=None, **kw):
-            return FakeGroup(progress_callback)
-    monkeypatch.setattr('huggingface_hub.utils._xet.get_xet_session', lambda **kw: FakeSession())
+    monkeypatch.setattr('huggingface_hub.file_download.refresh_xet_connection_info', lambda **kw: connection)
+    def download_files(*args, **kwargs):
+        kwargs['progress_updater'][0](250_000)
+        kwargs['progress_updater'][0](750_000)
     monkeypatch.setitem(sys.modules, 'hf_xet', SimpleNamespace(
-        XetFileInfo=lambda *args, **kwargs: (args, kwargs),
+        PyXetDownloadInfo=lambda **kwargs: kwargs, download_files=download_files,
     ))
     lines = []
     monkeypatch.setattr('sys.stderr', LogStream(lines.append))
     xet_get(incomplete_path=tmp_path / 'weights.incomplete',
-            xet_file_data=SimpleNamespace(file_hash='unused', refresh_route='unused'), headers={},
+            xet_file_data=SimpleNamespace(file_hash='unused'), headers={},
             expected_size=1_000_000, displayed_filename='weights.npz')
     progress = [parse_progress(line) for line in lines if parse_progress(line)]
     assert progress[-1].percent == 100
-    assert '1.00MB / 1.00MB' in progress[-1].detail
+    assert '1.00M/1.00M' in progress[-1].detail

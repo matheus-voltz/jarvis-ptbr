@@ -10,8 +10,9 @@ html2text>=2020.1.16
 playwright>=1.40.0
 numpy<2.0.0
 faster-whisper==1.2.1
-# Tests exercise Hub download transports; pin the major to surface drift.
-huggingface_hub>=2,<3
+# transformers (via chatterbox-tts) requires huggingface-hub<1.0; tests
+# exercise Hub download transports, so pin the range to surface drift.
+huggingface_hub>=0.23.2,<1.0
 av>=11,<13
 setuptools<81
 sounddevice==0.4.7
