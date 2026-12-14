@@ -59,10 +59,16 @@ def test_daemon_launch_mode_controls_synthetic_stdin(monkeypatch, tmp_path, plat
         monkeypatch.setenv("JARVIS_STDIN_IPC", ipc)
 
     class ControlledThread:
-        def __init__(self, *, target, daemon):
+        def __init__(self, *, target, daemon, args=(), name=None):
             self.target = target
+            self.args = args
+            self.name = name
         def start(self):
-            self.target()
+            # The mic-control poller is an unbounded loop; running it
+            # synchronously would hang the test. Only the stdin monitor
+            # (unnamed) is relevant to launch-mode stdin consumption.
+            if self.name != "jarvis-mic-control":
+                self.target(*self.args)
 
     owned_threads = SimpleNamespace(**vars(threading))
     owned_threads.Thread = ControlledThread

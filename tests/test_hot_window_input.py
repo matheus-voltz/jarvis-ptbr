@@ -1255,7 +1255,7 @@ class TestEchoCaughtBeforeBeepAndIntentJudge:
         Now echo is caught early without any timer reset.
         """
         listener, _ = _create_listener(echo_tolerance=0.02, hot_window_seconds=0.10)
-        tts_text = "Tbilisi is a must-see. For breathtaking scenery explore Svaneti."
+        tts_text = "Tbilisi is a must-see especially the colourful old town. For breathtaking scenery you should explore Svaneti."
 
         listener.echo_detector.track_tts_start(tts_text)
         _simulate_tts_finish(listener)

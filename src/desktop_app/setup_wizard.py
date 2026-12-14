@@ -1142,8 +1142,8 @@ class OpenAICompatiblePage(ScrollableWizardPage):
         self._cap_worker = None
 
         layout = QVBoxLayout()
-        layout.setSpacing(14)
-        layout.setContentsMargins(28, 20, 28, 20)
+        layout.setSpacing(10)
+        layout.setContentsMargins(28, 14, 28, 14)
 
         title = QLabel("Connect your model server")
         title.setObjectName("title")

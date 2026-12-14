@@ -35,6 +35,9 @@ def listener(rate=48000):
     obj._capture_pause_reasons = frozenset()
     obj._capture_pause_reset_pending = False
     obj._capture_generation = 0
+    obj._tts_guard_active = False
+    obj._user_turn_seq = 0
+    obj._first_utterance = True
     obj._transcription_worker_thread = None
     import threading
     obj._audio_worker_thread = None
@@ -319,6 +322,9 @@ def test_utterance_finalisation_queues_transcription_without_blocking():
                                         _last_tts_finish_time=0, echo_tolerance=0.3)
     obj.tts = None
     obj._capture_generation = 0
+    obj._tts_guard_active = False
+    obj._user_turn_seq = 0
+    obj._first_utterance = True
     obj.cfg = SimpleNamespace(voice_min_energy=obj.cfg.voice_min_energy,
                               voice_debug=False, whisper_min_audio_duration=0.3)
     obj._calculate_audio_energy = lambda frames: 0.1
@@ -684,9 +690,10 @@ def test_delayed_utterance_does_not_inherit_later_tts_text_for_intent():
     obj.cfg.wake_word = "jarvis"
     obj.cfg.wake_aliases = []
     obj.cfg.tune_enabled = False
-    obj.tts = SimpleNamespace(enabled=True, is_speaking=lambda: False)
+    obj.tts = SimpleNamespace(enabled=True, is_speaking=lambda: False, speak=Mock())
     obj.echo_detector = SimpleNamespace(_tts_start_time=12.0, _last_tts_finish_time=13.0,
-                                        _last_tts_text="future reply", echo_tolerance=0.3)
+                                        _last_tts_text="future reply", echo_tolerance=0.3,
+                                        is_hot_window_echo=lambda heard, tts: False)
     obj.state_manager = Mock()
     obj.state_manager.was_speech_during_hot_window.return_value = False
     obj.state_manager.is_collecting.return_value = False

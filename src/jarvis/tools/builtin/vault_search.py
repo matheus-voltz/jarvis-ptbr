@@ -14,7 +14,10 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import numpy as np
+try:
+    import numpy as np
+except Exception:  # broken native binary must not take the daemon down
+    np = None
 import requests
 
 from ...debug import debug_log
@@ -166,6 +169,9 @@ def _chunks_from_index(index_path: Path) -> List[Dict[str, Any]]:
 
 def search_vault(query: str, index_path: Path = INDEX_PATH, top_k: int = TOP_K) -> Optional[List[Tuple[float, Dict[str, Any]]]]:
     """Return the ``top_k`` chunks closest to ``query``, or None if no index exists."""
+    if np is None:
+        debug_log("vault search unavailable: numpy failed to import", "vault")
+        return []
     if not index_path.exists():
         return None
     chunks = _chunks_from_index(index_path)

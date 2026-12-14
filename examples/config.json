@@ -37,6 +37,9 @@
   "voice_collect_seconds": 4.5,
   "voice_max_collect_seconds": 180.0,
   "wake_word": "jarvis",
+  "user_name": "",
+  "user_address": "",
+  "intent_judge_enabled": true,
   "wake_aliases": [
     "joris",
     "charis",

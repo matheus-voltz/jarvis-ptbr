@@ -35,6 +35,12 @@ def new_session_id() -> str:
 def _dump_dir() -> Path:
     base = Path.home() / ".local" / "share" / "jarvis" / "prompts"
     base.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # mkdir's mode is masked by umask and a setgid parent can add group
+    # inheritance; diagnostics hold private prompts, so enforce 0o700.
+    try:
+        base.chmod(0o700)
+    except OSError:
+        pass
     return base
 
 

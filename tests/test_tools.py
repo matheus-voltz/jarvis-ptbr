@@ -128,7 +128,7 @@ def test_local_files_write_append_delete():
         tool_name="localFiles",
         tool_args={"operation": "write", "path": "~/x/y.txt", "content": "abc"},
         system_prompt="",
-        original_prompt="",
+        original_prompt="cachorro, faz isso",
         redacted_text="",
         max_retries=0,
     )
@@ -141,7 +141,7 @@ def test_local_files_write_append_delete():
         tool_name="localFiles",
         tool_args={"operation": "append", "path": "~/x/y.txt", "content": "def"},
         system_prompt="",
-        original_prompt="",
+        original_prompt="cachorro, faz isso",
         redacted_text="",
         max_retries=0,
     )
@@ -154,7 +154,7 @@ def test_local_files_write_append_delete():
         tool_name="localFiles",
         tool_args={"operation": "read", "path": "~/x/y.txt"},
         system_prompt="",
-        original_prompt="",
+        original_prompt="cachorro, faz isso",
         redacted_text="",
         max_retries=0,
     )
@@ -168,7 +168,7 @@ def test_local_files_write_append_delete():
         tool_name="localFiles",
         tool_args={"operation": "delete", "path": "~/x/y.txt"},
         system_prompt="",
-        original_prompt="",
+        original_prompt="cachorro, faz isso",
         redacted_text="",
         max_retries=0,
     )

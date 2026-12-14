@@ -1206,6 +1206,7 @@ class TestLanguagePlumbingEndToEnd:
         listener.dialogue_memory = object()
         listener.tts = None
         listener._capture_generation = 0
+        listener._user_turn_seq = 0
         listener._capture_pause_reasons = frozenset()
         listener._capture_pause_reset_pending = False
         listener._should_stop = False

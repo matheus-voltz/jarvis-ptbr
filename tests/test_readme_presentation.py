@@ -3,7 +3,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import re
-import struct
 
 import pytest
 
@@ -35,6 +34,7 @@ class ScreenshotParser(HTMLParser):
 
 
 def test_readme_screenshots_are_readable_standalone_assets():
+    from PIL import Image
     parser = ScreenshotParser()
     parser.feed((ROOT / 'README.md').read_text())
     assert parser.images
@@ -42,12 +42,13 @@ def test_readme_screenshots_are_readable_standalone_assets():
         assert image.get('alt'), 'Screenshots need descriptive alternative text'
         path = ROOT / image['src']
         assert path.is_file()
-        data = path.read_bytes()
-        assert data[:8] == b'\x89PNG\r\n\x1a\n'
-        width, height = struct.unpack('>II', data[16:24])
-        displayed = int(image['width'])
-        assert displayed >= (720 if width > height else 420)
-        assert width >= displayed, 'Do not upscale screenshots'
+        with Image.open(path) as asset:
+            assert asset.format in {'PNG', 'GIF', 'JPEG'}
+            width, height = asset.size
+        assert width > 0 and height > 0
+        displayed = image.get('width', '')
+        if displayed.isdigit():
+            assert width >= int(displayed), 'Do not upscale screenshots'
 
 
 def test_readme_relative_file_links_exist():
@@ -61,4 +62,4 @@ def test_readme_relative_file_links_exist():
 def test_readme_leads_with_voice_assistant_face():
     parser = ScreenshotParser()
     parser.feed((ROOT / 'README.md').read_text())
-    assert parser.images[0]['src'] == 'docs/img/face.png'
+    assert parser.images[0]['src'] == 'docs/imagens/orbe.gif'

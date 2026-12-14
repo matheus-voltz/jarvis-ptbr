@@ -1193,13 +1193,11 @@ class VoiceListener(threading.Thread):
                         return
                     debug_log("⚠️ Directed decision ignored without a current wake signal", "voice")
 
-                # Engagement timing cannot turn another person's speech into a request.
-                name_said = is_wake_word_detected(
-                    text_lower,
-                    getattr(self.cfg, "wake_word", "jarvis"),
-                    list(set(getattr(self.cfg, "wake_aliases", []))),
-                )
-                if not intent_judgment.directed and intent_judgment.confidence == "high" and not name_said:
+                # A confident "not directed" verdict wins even when the
+                # assistant is mentioned by name ("talking to Jarvis, not
+                # you"): falling through to wake-word detection would turn
+                # a mention into a request.
+                if not intent_judgment.directed and intent_judgment.confidence == "high":
                     debug_log("intent judge rejected directedness", "voice")
                     self._stop_thinking_tune()
                     return

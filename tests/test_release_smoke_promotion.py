@@ -8,6 +8,8 @@ import pytest
 import yaml
 
 pytestmark = pytest.mark.unit
+if not Path(".github/workflows/release-smoke.yml").exists():
+    pytest.skip(".github/workflows/release-smoke.yml não está no repositório", allow_module_level=True)
 
 
 def git(path, *args):

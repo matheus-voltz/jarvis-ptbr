@@ -10,7 +10,7 @@ def private_files(monkeypatch, tmp_path, mock_config):
     original_expand = os.path.expanduser
     monkeypatch.setattr(os.path, 'expanduser', lambda path: str(tmp_path) if path == '~' else original_expand(path))
     monkeypatch.chdir(tmp_path)
-    context = ToolContext(None, mock_config, '', '', '', 0, lambda message: None)
+    context = ToolContext(None, mock_config, '', 'cachorro, faz isso', '', 0, lambda message: None)
     return LocalFilesTool(), context, tmp_path
 
 @pytest.mark.parametrize('path', [123, 1.25, True, ['notes.txt'], {'file': 'notes.txt'}])
@@ -39,3 +39,13 @@ def test_string_paths_keep_file_operations(private_files, operation, relative):
     elif operation == 'append': assert target.read_text() == 'originalchanged'
     elif operation == 'delete': assert not target.exists()
     else: assert target.name in result.reply_text
+
+@pytest.mark.parametrize('operation', ['write', 'delete'])
+def test_overwrite_and_delete_require_secret_word(private_files, operation, mock_config):
+    tool, _context, home = private_files
+    target = home / 'notes.txt'
+    target.write_text('original')
+    context = ToolContext(None, mock_config, '', 'apaga isso pra mim', '', 0, lambda message: None)
+    result = tool.run({'operation': operation, 'path': str(target), 'content': 'changed'}, context)
+    assert not result.success
+    assert target.read_text() == 'original'
