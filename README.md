@@ -9,7 +9,7 @@ Agenda, lembretes, WhatsApp, música, notas do Obsidian e um segundo cérebro co
 
 **macOS · Português do Brasil · Instala com um comando**
 
-[![tests](https://github.com/matheus-voltz/jarvis-ptbr/actions/workflows/tests.yml/badge.svg)](https://github.com/matheus-voltz/jarvis-ptbr/actions/workflows/tests.yml)
+[![tests](https://github.com/matheus-voltz/jarvis-ptbr/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/matheus-voltz/jarvis-ptbr/actions/workflows/tests.yml)
 
 <img src="docs/imagens/orbe.gif" alt="O orbe do Jarvis ouvindo, pensando e respondendo" width="100%">
 
