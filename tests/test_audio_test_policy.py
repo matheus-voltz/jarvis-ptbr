@@ -97,7 +97,14 @@ def test_audio_policy_at_native_boundary(tmp_path, mode):
     driver = '''
 import importlib.util, os, sys, types
 from pathlib import Path
-import pytest, sounddevice
+import pytest
+try:
+    import sounddevice
+except Exception:
+    # Headless CI without a loadable PortAudio: the policy under test only
+    # needs a module whose native entries can be stubbed and blocked.
+    sounddevice = types.ModuleType('sounddevice')
+    sys.modules['sounddevice'] = sounddevice
 marker = Path(os.environ['NATIVE_MARKER'])
 def native(*args, **kwargs):
     marker.write_text('synthetic native boundary reached')
